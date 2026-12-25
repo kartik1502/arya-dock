@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { execFile, spawn } = require('child_process');
+const hostCollectors = require('../lib/collectors/host');
 
 let cachedShell = null;
 let cachedTerminal = null;
@@ -159,8 +160,28 @@ module.exports = {
     return {
       activeWindow: hasDisplay && hasTool,
       media: true,
-      applications: true
+      applications: true,
+      metrics: true,
+      processes: true,
+      killProcess: true,
+      mediaInfo: Boolean(findInPath('playerctl'))
     };
+  },
+
+  collectMetrics() {
+    return collectLinuxMetrics();
+  },
+
+  getProcesses() {
+    return getLinuxProcesses();
+  },
+
+  killProcess(pid) {
+    return hostCollectors.killProcessSafe(pid);
+  },
+
+  getMedia() {
+    return getLinuxMedia();
   },
 
   getActiveWindow() {
@@ -361,5 +382,73 @@ function createActiveWindowStream(onChange, onError) {
       if (debounceTimer) clearTimeout(debounceTimer);
       if (pollTimer) clearTimeout(pollTimer);
     }
+  };
+}
+
+
+const sampleLinuxOsMetrics = hostCollectors.createOsMetricsSampler();
+let prevLinuxNet = null;
+let prevLinuxNetAt = 0;
+let cachedLinuxDisks = [];
+let lastLinuxDiskAt = 0;
+
+async function collectLinuxMetrics() {
+  const base = sampleLinuxOsMetrics();
+  const now = Date.now();
+
+  if (now - lastLinuxDiskAt > 15000 || cachedLinuxDisks.length === 0) {
+    lastLinuxDiskAt = now;
+    const dfOut = await hostCollectors.execFileAsync('df', ['-kP']);
+    if (dfOut) cachedLinuxDisks = hostCollectors.parseDfPosix(dfOut);
+  }
+
+  let network = null;
+  const netRaw = await hostCollectors.readFileAsync('/proc/net/dev');
+  const netNow = hostCollectors.parseLinuxNetDev(netRaw);
+  if (netNow) {
+    if (prevLinuxNet && prevLinuxNetAt > 0 && now > prevLinuxNetAt) {
+      const dtSec = (now - prevLinuxNetAt) / 1000;
+      network = {
+        rxKBps: hostCollectors.round(Math.max(0, netNow.rxBytes - prevLinuxNet.rxBytes) / 1024 / dtSec, 1),
+        txKBps: hostCollectors.round(Math.max(0, netNow.txBytes - prevLinuxNet.txBytes) / 1024 / dtSec, 1)
+      };
+    } else {
+      network = { rxKBps: 0, txKBps: 0 };
+    }
+    prevLinuxNet = netNow;
+    prevLinuxNetAt = now;
+  }
+
+  return {
+    ...base,
+    disks: cachedLinuxDisks,
+    network
+  };
+}
+
+async function getLinuxProcesses() {
+  const out = await hostCollectors.execFileAsync('ps', ['-eo', 'pid,pcpu,pmem,comm', '--sort=-pcpu']);
+  return hostCollectors.parsePsOutput(out, 15);
+}
+
+async function getLinuxMedia() {
+  const playerctlBin = findInPath('playerctl');
+  if (!playerctlBin) return null;
+  const out = await hostCollectors.execFileAsync(playerctlBin, [
+    'metadata',
+    '--format',
+    '{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{playerName}}'
+  ]);
+  if (!out) {
+    return { playing: false, status: 'Stopped', title: '', artist: '', album: '', source: '' };
+  }
+  const [status = '', title = '', artist = '', album = '', source = ''] = out.trim().split('\t');
+  return {
+    playing: status.toLowerCase() === 'playing',
+    status: status || 'Stopped',
+    title: title.slice(0, 120),
+    artist: artist.slice(0, 120),
+    album: album.slice(0, 120),
+    source: source.slice(0, 48)
   };
 }

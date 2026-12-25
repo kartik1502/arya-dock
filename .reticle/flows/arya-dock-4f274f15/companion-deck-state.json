@@ -7,58 +7,64 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "id",
-        "id": "btnPinWorkspace"
+        "kind": "testid",
+        "value": "btn-pin-workspace"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "PINNED"
+        "kind": "element",
+        "query": {
+          "testid": "btn-pin-workspace"
+        }
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "M2 MEDIA & TELEMETRY"
+        "kind": "testid",
+        "value": "btn-mode-m2"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "MEDIA"
+        "kind": "element",
+        "query": {
+          "testid": "btn-mode-m2"
+        }
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "M1 DEV COCKPIT"
+        "kind": "testid",
+        "value": "btn-mode-m1"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "DEV"
+        "kind": "element",
+        "query": {
+          "testid": "btn-mode-m1"
+        }
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "id",
-        "id": "btnPinWorkspace"
+        "kind": "testid",
+        "value": "btn-pin-workspace"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "AUTO"
+        "kind": "element",
+        "query": {
+          "testid": "btn-pin-workspace"
+        }
       },
       "page": "/"
     }

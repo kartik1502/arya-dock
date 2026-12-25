@@ -49,6 +49,8 @@ docs/
 |---|---|
 | [`research/active-window-spike.md`](file:///home/karthikulkarni/Documents/arya-dock/docs/research/active-window-spike.md) | Investigation findings for active window focus tracking on GNOME Wayland (`org.gnome.Shell.Introspect`) and X11 (`_NET_ACTIVE_WINDOW`), including privacy constraints. |
 | [`research/active-window-spike.js`](file:///home/karthikulkarni/Documents/arya-dock/docs/research/active-window-spike.js) | Standalone prototype script demonstrating desktop window detection. |
+| [`research/phonebox-reverse-engineering.md`](./research/phonebox-reverse-engineering.md) | PhoneBox reverse-engineering and porting blueprint: architecture, parity matrix, schema v3 target model, widget runtime, Studio editor, DataHub, security boundaries, and phased roadmap. |
+| [`research/phonebox-widget-catalog.md`](./research/phonebox-widget-catalog.md) | Source snapshot of all 167 PhoneBox widgets, 36 templates, categories, sizes, and option keys for porting triage. |
 
 ---
 

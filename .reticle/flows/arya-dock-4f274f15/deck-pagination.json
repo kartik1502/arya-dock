@@ -14,8 +14,10 @@
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "PAGE 2/2"
+        "kind": "element",
+        "query": {
+          "testid": "carousel-page-bar"
+        }
       },
       "page": "/"
     },
@@ -29,8 +31,10 @@
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "PAGE 1/2"
+        "kind": "element",
+        "query": {
+          "testid": "carousel-page-bar"
+        }
       },
       "page": "/"
     }

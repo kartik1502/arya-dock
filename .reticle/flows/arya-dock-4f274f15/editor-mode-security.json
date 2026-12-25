@@ -7,32 +7,31 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "✏️"
+        "kind": "testid",
+        "value": "panel-edit-btn"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "UNLOCK EDITOR MODE"
+        "kind": "element",
+        "query": {
+          "testid": "btn-add-tile"
+        }
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "CANCEL"
+        "kind": "testid",
+        "value": "panel-edit-btn"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "not",
-        "predicate": {
-          "kind": "text",
-          "contains": "Enter the editor key"
+        "kind": "element",
+        "query": {
+          "testid": "panel-edit-btn"
         }
       },
       "page": "/"

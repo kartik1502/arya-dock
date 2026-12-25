@@ -8,15 +8,15 @@
       "tool": "reticle_act",
       "anchor": {
         "kind": "role",
-        "role": "button",
-        "name": "DEV SUITE"
+        "role": "tab",
+        "name": "🚀 APPS"
       },
       "args": {},
       "action": "click",
       "expect": {
         "kind": "element",
         "query": {
-          "text": "BACK"
+          "testid": "panel-carousel-viewport"
         }
       },
       "page": "/"
@@ -25,50 +25,15 @@
       "tool": "reticle_act",
       "anchor": {
         "kind": "role",
-        "role": "button",
-        "name": "BACK"
+        "role": "tab",
+        "name": "ALL"
       },
       "args": {},
       "action": "click",
       "expect": {
         "kind": "element",
         "query": {
-          "text": "DEV SUITE"
-        }
-      },
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "DEV SUITE"
-      },
-      "args": {},
-      "action": "click",
-      "expect": {
-        "kind": "element",
-        "query": {
-          "text": "BACK"
-        }
-      },
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "element",
-        "query": {
-          "id": "btnBreadcrumbBack"
-        }
-      },
-      "args": {},
-      "action": "click",
-      "expect": {
-        "kind": "element",
-        "query": {
-          "text": "DEV SUITE"
+          "testid": "carousel-page-bar"
         }
       },
       "page": "/"

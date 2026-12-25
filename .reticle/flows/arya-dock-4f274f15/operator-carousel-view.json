@@ -1,0 +1,73 @@
+{
+  "version": 2,
+  "name": "operator-carousel-view",
+  "projectId": "arya-dock-4f274f15",
+  "createdAt": 1793572000000,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "pb-operator-fullscreen"
+      },
+      "args": {},
+      "action": "hover",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "pb-operator-bar"
+        }
+      },
+      "page": "/?mode=operator"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "pb-operator-unlock"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "text",
+        "contains": "UNLOCK EDITOR MODE"
+      },
+      "page": "/?mode=operator"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "btn-unlock-cancel"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "carousel-page-bar"
+        }
+      },
+      "page": "/?mode=operator"
+    }
+  ],
+  "startPath": "/?mode=operator",
+  "intent": "Operator mode renders full-bleed carousel with corner fullscreen and unlock controls",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "gemini",
+    "person": "kartikkulkarni1411@gmail.com"
+  }
+}

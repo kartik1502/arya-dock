@@ -2,11 +2,14 @@
 
 const linux = require('./linux');
 const darwin = require('./darwin');
+const win32 = require('./windows');
 const fake = require('./fake');
 
 const ADAPTERS = {
   linux,
   darwin,
+  win32,
+  windows: win32,
   fake
 };
 
@@ -37,7 +40,11 @@ function createDegradedAdapter(name, warningMessage) {
       return {
         activeWindow: false,
         media: false,
-        applications: false
+        applications: false,
+        metrics: false,
+        processes: false,
+        killProcess: false,
+        mediaInfo: false
       };
     },
     getActiveWindow() {

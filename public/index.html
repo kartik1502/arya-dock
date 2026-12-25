@@ -39,6 +39,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="canvas.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -87,6 +88,14 @@
 </head>
 <body>
   <div class="m-app-container">
+    <!-- Floating PhoneBox Operator Corner Pill (visible in operator read-only mode) -->
+    <div id="pbOperatorBar" class="pb-operator-bar" data-testid="pb-operator-bar">
+      <span id="pbOpConnDot" class="pb-op-conn-dot" title="Connection Status"></span>
+      <button id="pbOpFullscreen" class="pb-op-btn" type="button" title="Toggle Fullscreen" aria-label="Toggle Fullscreen" data-testid="pb-operator-fullscreen">⛶</button>
+      <button id="pbOpUnlock" class="pb-op-btn" type="button" title="Unlock Editor Mode" aria-label="Unlock Editor Mode" data-testid="pb-operator-unlock">🔒</button>
+    </div>
+    <div id="pbPageTitle" class="pb-page-title" aria-live="polite"></div>
+
     <!-- Top Cockpit Header -->
     <header class="m-header">
       <div class="m-brand-lockup">
@@ -110,16 +119,16 @@
       <!-- M Drive Workspace Selector (E3-1 & E6-3) -->
       <div class="m-mode-selector-wrap">
         <div class="m-mode-selector" id="workspaceSelector" role="tablist">
-          <button id="btnModeM1" class="m-mode-btn active" data-workspace="developer" data-profile="developer" aria-label="M1 DEV COCKPIT">
+          <button id="btnModeM1" class="m-mode-btn active" data-workspace="developer" data-profile="developer" aria-label="M1 DEV COCKPIT" data-testid="btn-mode-m1">
             <span class="m-mode-label">M1</span>
             <span class="m-mode-sub">DEV COCKPIT</span>
           </button>
-          <button id="btnModeM2" class="m-mode-btn" data-workspace="media" data-profile="media" aria-label="M2 MEDIA & TELEMETRY">
+          <button id="btnModeM2" class="m-mode-btn" data-workspace="media" data-profile="media" aria-label="M2 MEDIA & TELEMETRY" data-testid="btn-mode-m2">
             <span class="m-mode-label">M2</span>
             <span class="m-mode-sub">MEDIA & TELEMETRY</span>
           </button>
         </div>
-        <button id="btnAddWorkspace" class="m-mode-btn m-add-ws-btn" title="Add New Workspace" aria-label="Add Workspace">
+        <button id="btnAddWorkspace" class="m-mode-btn m-add-ws-btn" title="Add New Workspace" aria-label="Add Workspace" data-testid="btn-add-workspace">
           <span class="m-mode-label">+</span>
           <span class="m-mode-sub">NEW</span>
         </button>
@@ -132,27 +141,27 @@
           <span class="m-nav-dot" id="navModeDot"></span>
           <span class="m-nav-text" id="navModeText">AUTO</span>
         </div>
-        <button id="btnPinWorkspace" class="m-tool-btn m-pin-btn" title="Toggle Workspace Pin (Lock to Current Workspace)">
+        <button id="btnPinWorkspace" class="m-tool-btn m-pin-btn" title="Toggle Workspace Pin (Lock to Current Workspace)" data-testid="btn-pin-workspace">
           <span class="m-tool-icon" id="pinIcon">📌</span>
         </button>
-        <div class="m-tile-counter-badge" id="tileCountBadge" title="Current Shortcut Count">
+        <div class="m-tile-counter-badge" id="tileCountBadge" title="Current Shortcut Count" data-testid="tile-count-badge">
           <span id="tileCountNum">9</span> TILES
         </div>
         <div class="m-tile-controls" id="tileControls">
-          <button id="btnRemoveTile" class="m-tile-ctrl-btn" title="Remove a Tile">−</button>
-          <button id="btnAddTile" class="m-tile-ctrl-btn" title="Add a Tile">+</button>
+          <button id="btnRemoveTile" class="m-tile-ctrl-btn" title="Remove a Tile" data-testid="btn-remove-tile">−</button>
+          <button id="btnAddTile" class="m-tile-ctrl-btn" title="Add a Tile" data-testid="btn-add-tile">+</button>
         </div>
-        <button id="btnWorkspaceSettings" class="m-tool-btn" title="Workspace Settings" aria-label="Workspace Settings">
+        <button id="btnWorkspaceSettings" class="m-tool-btn" title="Workspace Settings" aria-label="Workspace Settings" data-testid="btn-workspace-settings">
           <span class="m-tool-icon">⚙️</span>
         </button>
-        <button id="btnOpenWizard" class="m-tool-btn" title="Setup Wizard" aria-label="Setup Wizard">
+        <button id="btnOpenWizard" class="m-tool-btn" title="Setup Wizard" aria-label="Setup Wizard" data-testid="btn-open-wizard">
           <span class="m-tool-icon">🪄</span>
         </button>
-        <button id="btnOpenDrawer" class="m-tool-btn m-tool-highlight" title="Open App Catalog & Presets">
+        <button id="btnOpenDrawer" class="m-tool-btn m-tool-highlight" title="Open App Catalog & Presets" data-testid="btn-open-drawer">
           <span class="m-tool-icon">⚡</span>
           <span class="m-tool-text">APPS</span>
         </button>
-        <button id="btnEdit" class="m-tool-btn" title="Toggle Edit Mode">
+        <button id="btnEdit" class="m-tool-btn" title="Toggle Edit Mode" data-testid="panel-edit-btn">
           <span class="m-tool-icon">✏️</span>
         </button>
         <button id="btnWakeLock" class="m-tool-btn" title="Screen Wake Lock">
@@ -205,11 +214,16 @@
           </div>
           <div class="m-deck-status-right" id="deckStatusPage">PAGE 1/2</div>
         </div>
-        <div class="m-keypad-grid" id="keypadGrid">
-          <!-- Cockpit Keys Generated dynamically -->
+        <div class="pb-carousel-viewport" id="panelCarouselViewport" data-testid="panel-carousel-viewport">
+          <div class="m-keypad-grid" id="keypadGrid">
+            <!-- Cockpit Keys Generated dynamically -->
+          </div>
+          <div class="arya-canvas-host hidden" id="canvasHost" aria-live="off">
+            <!-- Canvas page widgets rendered by widget-runtime.js -->
+          </div>
         </div>
 
-        <!-- Bottom Steering Paddle Controls -->
+        <!-- Bottom Carousel & Page Controls -->
         <div class="m-paddle-console">
           <button id="btnPagePrev" class="m-paddle-btn" title="Previous Page (HID 0x01a1)">
             <span class="m-paddle-symbol">◀</span>
@@ -220,6 +234,8 @@
             <div class="m-page-counter" id="pageLabel">PAGE 01 / 02</div>
             <div class="m-page-topic" id="pageName">AI &amp; CORE TELEMETRY</div>
           </div>
+
+          <div class="pb-carousel-dots" id="carouselPageBar" role="tablist" aria-label="Workspace pages" data-testid="carousel-page-bar"></div>
 
           <button id="btnPageNext" class="m-paddle-btn" title="Next Page (HID 0x01a2)">
             <span class="m-paddle-text">NEXT</span>
@@ -257,7 +273,7 @@
         </div>
         <h2 class="m-drawer-title">INSTALLED APPS & PRESETS</h2>
       </div>
-      <button id="btnDrawerClose" class="m-drawer-close-btn">&times;</button>
+      <button id="btnDrawerClose" class="m-drawer-close-btn" data-testid="btn-drawer-close">&times;</button>
     </div>
 
     <div class="m-drawer-body">
@@ -309,7 +325,7 @@
           <div class="m-tricolor-mini"><span></span><span></span><span></span></div>
           <h3 id="modalTitle">CONFIGURE KEY 01</h3>
         </div>
-        <button id="btnModalClose" class="m-modal-close-btn">&times;</button>
+        <button id="btnModalClose" class="m-modal-close-btn" data-testid="btn-modal-close">&times;</button>
       </div>
 
       <div class="m-modal-body">
@@ -429,7 +445,7 @@
         <div id="unlockModalError" style="color: #ef4444; font-size: 0.8rem; margin-top: 0.5rem; display: none;"></div>
       </div>
       <div class="m-modal-footer">
-        <button id="btnUnlockCancel" class="m-btn m-btn-secondary">CANCEL</button>
+        <button id="btnUnlockCancel" class="m-btn m-btn-secondary" data-testid="btn-unlock-cancel">CANCEL</button>
         <button id="btnUnlockSubmit" class="m-btn m-btn-primary">UNLOCK</button>
       </div>
     </div>
@@ -464,7 +480,7 @@
           <input type="hidden" id="inputWsId">
           <div class="m-field-group">
             <label for="inputWsName">WORKSPACE NAME</label>
-            <input type="text" id="inputWsName" placeholder="e.g. DevOps Cockpit" maxlength="64" autocomplete="off">
+            <input type="text" id="inputWsName" placeholder="e.g. DevOps Cockpit" maxlength="64" autocomplete="off" data-testid="input-ws-name">
           </div>
           <div class="m-field-row" style="display: flex; gap: 10px;">
             <div class="m-field-group" style="width: 80px; flex-shrink: 0;">
@@ -505,10 +521,10 @@
           </p>
           <div id="workspaceSettingsSuccess" class="m-success-banner" style="display: none;"></div>
           <div style="display: flex; gap: 8px; margin-top: 6px;">
-            <button id="btnExportConfig" class="m-btn m-btn-secondary" style="flex: 1;">
+            <button id="btnExportConfig" class="m-btn m-btn-secondary" style="flex: 1;" data-testid="btn-export-config">
               📥 EXPORT BACKUP (.JSON)
             </button>
-            <button id="btnImportConfig" class="m-btn m-btn-secondary" style="flex: 1;">
+            <button id="btnImportConfig" class="m-btn m-btn-secondary" style="flex: 1;" data-testid="btn-import-config">
               📤 IMPORT BACKUP (.JSON)
             </button>
             <input type="file" id="inputImportFile" accept=".json,application/json" style="display: none;">
@@ -516,7 +532,7 @@
         </div>
       </div>
       <div class="m-modal-footer">
-        <button id="btnSettingsModalDone" class="m-btn m-btn-secondary">DONE</button>
+        <button id="btnSettingsModalDone" class="m-btn m-btn-secondary" data-testid="btn-settings-done">DONE</button>
       </div>
     </div>
   </div>
@@ -623,19 +639,38 @@
 
       <!-- Wizard Modal Footer -->
       <div class="m-modal-footer m-wizard-footer">
-        <button id="btnWizardSkip" class="m-btn m-btn-secondary" type="button">SKIP SETUP</button>
+        <button id="btnWizardSkip" class="m-btn m-btn-secondary" type="button" data-testid="wizard-skip-btn">SKIP SETUP</button>
         <div class="m-wizard-footer-right">
           <button id="btnWizardPrev" class="m-btn m-btn-secondary hidden" type="button">◀ BACK</button>
-          <button id="btnWizardNext" class="m-btn m-btn-primary" type="button">NEXT: SELECT STARTERS ▶</button>
-          <button id="btnWizardApply" class="m-btn m-btn-primary hidden" type="button">APPLY &amp; LAUNCH DECK 🚀</button>
+          <button id="btnWizardNext" class="m-btn m-btn-primary" type="button" data-testid="wizard-next-btn">NEXT: SELECT STARTERS ▶</button>
+          <button id="btnWizardApply" class="m-btn m-btn-primary hidden" type="button" data-testid="wizard-apply-btn">APPLY &amp; LAUNCH DECK 🚀</button>
         </div>
       </div>
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="widget-api.js"></script>
+  <script src="widgets/clock.js"></script>
+  <script src="widgets/label.js"></script>
+  <script src="widgets/note.js"></script>
+  <script src="widgets/checklist.js"></script>
+  <script src="widgets/counter.js"></script>
+  <script src="widgets/countdown.js"></script>
+  <script src="widgets/stat.js"></script>
+  <script src="widgets/gauge.js"></script>
+  <script src="widgets/chart.js"></script>
+  <script src="widgets/meters.js"></script>
+  <script src="widgets/topprocs.js"></script>
+  <script src="widgets/processes.js"></script>
+  <script src="widgets/media.js"></script>
+  <script src="widgets/progress.js"></script>
+  <script src="widgets/image.js"></script>
+  <script src="widgets/shortcut-grid.js"></script>
+  <script src="widgets/button.js"></script>
+  <script src="widget-runtime.js"></script>
   <!-- Reticle Agent Verification Layer -->
   <script src="/reticle.js"></script>
+  <script src="app.js"></script>
   <script type="module">
     import('/reticle.local.js').then((local) => {
       if (window.ReticleSdk && local && local.token) {

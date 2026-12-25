@@ -13,7 +13,7 @@ const { buildActionCommand } = require('../lib/terminal');
 
 const rootDir = path.resolve(__dirname, '..');
 
-test('Platform: interface exposes adapters for linux, darwin, and fake', () => {
+test('Platform: interface exposes adapters for linux, darwin, win32, and fake', () => {
   const linux = platform.getPlatform('linux');
   assert.equal(linux.name, 'linux');
   assert.equal(linux.isSupported, true);
@@ -49,6 +49,37 @@ test('Platform: interface exposes adapters for linux, darwin, and fake', () => {
   const darwinUrl = darwin.getUrlCommand('https://example.com');
   assert.equal(darwinUrl.bin, 'open');
   assert.equal(darwin.getMediaFallbackCommand('vol_up'), null);
+
+  // Windows adapter
+  const win32 = platform.getPlatform('win32');
+  assert.equal(win32.name, 'win32');
+  assert.equal(win32.isSupported, true);
+  assert.equal(platform.getPlatform('windows'), win32);
+  assert.equal(typeof win32.getDefaultShell, 'function');
+  assert.equal(typeof win32.getDefaultTerminal, 'function');
+  assert.equal(typeof win32.getMediaCommand, 'function');
+  assert.equal(typeof win32.getMediaFallbackCommand, 'function');
+  assert.equal(typeof win32.getUrlCommand, 'function');
+  assert.equal(typeof win32.getApplicationDirectories, 'function');
+  assert.equal(typeof win32.capabilities, 'function');
+  assert.equal(typeof win32.getActiveWindow, 'function');
+  assert.equal(typeof win32.createActiveWindowStream, 'function');
+  const winMediaVol = win32.getMediaCommand('vol_up');
+  assert.ok(winMediaVol && winMediaVol.bin);
+  assert.ok(Array.isArray(winMediaVol.args) && winMediaVol.args.length > 0);
+  assert.equal(win32.getMediaFallbackCommand('vol_up'), null);
+  const winUrl = win32.getUrlCommand('https://example.com');
+  assert.equal(winUrl.bin, 'rundll32.exe');
+  assert.deepEqual(winUrl.args, ['url.dll,FileProtocolHandler', 'https://example.com']);
+  const winDirs = win32.getApplicationDirectories();
+  assert.ok(Array.isArray(winDirs) && winDirs.length === 2);
+  assert.equal(win32.capabilities().applications, true);
+  assert.equal(typeof win32.translateCommand, 'function');
+  assert.equal(win32.translateCommand('gnome-calculator || kcalc || xcalc'), 'calc.exe');
+  assert.equal(win32.translateCommand('nautilus ~'), 'explorer.exe $HOME');
+  assert.equal(win32.translateCommand('gnome-screenshot -i 2>/dev/null || grim 2>/dev/null'), 'Start-Process ms-screenclip:');
+  assert.equal(win32.translateCommand('loginctl lock-session || gnome-screensaver-command -l'), 'rundll32.exe user32.dll,LockWorkStation');
+  assert.equal(win32.translateCommand('echo custom'), 'echo custom');
 
   // Fake adapter
   const fake = platform.getPlatform('fake');

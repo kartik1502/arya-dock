@@ -15,6 +15,7 @@ let wakeLock = null;
 
 // Security & Role State
 const urlParams = new URLSearchParams(window.location.search);
+let forceOperatorMode = urlParams.get('mode') === 'operator';
 let pairingToken = urlParams.get('token') || localStorage.getItem('arya_pairing_token') || '';
 let editorKey = localStorage.getItem('arya_editor_key') || '';
 
@@ -159,7 +160,14 @@ const btnAddTile = document.getElementById('btnAddTile');
 const btnRemoveTile = document.getElementById('btnRemoveTile');
 const btnModalDelete = document.getElementById('btnModalDelete');
 const tileControls = document.getElementById('tileControls');
+const tileCountBadge = document.getElementById('tileCountBadge');
 const dragBanner = document.getElementById('dragBanner');
+const panelCarouselViewport = document.getElementById('panelCarouselViewport');
+const carouselPageBar = document.getElementById('carouselPageBar');
+const pbOpConnDot = document.getElementById('pbOpConnDot');
+const pbOpFullscreen = document.getElementById('pbOpFullscreen');
+const pbOpUnlock = document.getElementById('pbOpUnlock');
+const pbPageTitle = document.getElementById('pbPageTitle');
 
 // Drawer & Catalog Elements
 const btnOpenDrawer = document.getElementById('btnOpenDrawer');
@@ -318,6 +326,10 @@ function isTerminalCommand(cmd, cat) {
 
 // Update Editor UI based on role privilege (Issue #3)
 function updateEditorUI() {
+  document.body.classList.toggle('is-operator', !canEdit);
+  document.body.classList.toggle('is-editor', canEdit);
+  document.body.classList.toggle('is-editing', Boolean(isEditMode && canEdit));
+
   if (!canEdit) {
     if (isEditMode) {
       isEditMode = false;
@@ -329,11 +341,17 @@ function updateEditorUI() {
       btnEdit.title = 'Unlock Editor Mode (Enter Editor Key)';
     }
     if (tileControls) tileControls.style.display = 'none';
+    if (tileCountBadge) tileCountBadge.style.display = 'none';
     if (btnOpenDrawer) btnOpenDrawer.style.display = 'none';
+    if (btnWorkspaceSettings) btnWorkspaceSettings.style.display = 'none';
+    if (btnOpenWizard) btnOpenWizard.style.display = 'none';
     if (dragBanner) dragBanner.style.display = 'none';
     if (btnAddWorkspace) btnAddWorkspace.style.display = 'none';
     if (btnExportConfig) btnExportConfig.disabled = true;
     if (btnImportConfig) btnImportConfig.disabled = true;
+    if (editModal && !editModal.classList.contains('hidden')) editModal.classList.add('hidden');
+    if (assignPopup && !assignPopup.classList.contains('hidden')) assignPopup.classList.add('hidden');
+    if (workspaceSettingsModal && !workspaceSettingsModal.classList.contains('hidden')) workspaceSettingsModal.classList.add('hidden');
   } else {
     if (btnEdit) {
       btnEdit.style.display = '';
@@ -341,7 +359,10 @@ function updateEditorUI() {
       btnEdit.title = 'Toggle Edit Mode';
     }
     if (tileControls) tileControls.style.display = '';
+    if (tileCountBadge) tileCountBadge.style.display = '';
     if (btnOpenDrawer) btnOpenDrawer.style.display = '';
+    if (btnWorkspaceSettings) btnWorkspaceSettings.style.display = '';
+    if (btnOpenWizard) btnOpenWizard.style.display = '';
     if (dragBanner) dragBanner.style.display = '';
     if (btnAddWorkspace) btnAddWorkspace.style.display = '';
     if (btnExportConfig) btnExportConfig.disabled = false;
@@ -749,6 +770,12 @@ function connectWebSocket() {
     reconnectAttempts = 0;
     updateConnectionUI('connected');
     startHeartbeat();
+    // A fresh socket has no server-side DataHub view yet: force a resubscribe
+    // by clearing the dedupe signature so the next canvas state remounts.
+    if (window.AryaDock && window.AryaDock.runtime && typeof window.AryaDock.runtime.resetSubscriptions === 'function') {
+      window.AryaDock.runtime.resetSubscriptions();
+    }
+    lastCanvasSignature = '';
     if (editorKey) {
       ws.send(JSON.stringify({ type: 'AUTH_EDIT', editKey: editorKey }));
     }
@@ -889,6 +916,328 @@ function renderKeypadState() {
   renderButtons(currentChunk);
 }
 
+// --------------------------------------------------------------------------
+// Schema v3 canvas pages (additive; keypad rendering above is unchanged)
+// --------------------------------------------------------------------------
+let currentPageKind = 'keypad';
+let currentServerState = null;
+let lastCanvasSignature = '';
+let canvasRuntimeController = null;
+
+function sendWsMessage(message) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(message));
+    return true;
+  }
+  return false;
+}
+
+function applyGlobalAppearance(appearance) {
+  const a = appearance && typeof appearance === 'object' ? appearance : {};
+  document.documentElement.dataset.aryaTheme = a.theme || 'cockpit';
+  document.documentElement.style.setProperty('--arya-accent', a.accent || '#38bdf8');
+  if (typeof a.font === 'string' && a.font.trim()) {
+    document.documentElement.style.setProperty('--arya-font', a.font.trim());
+  } else {
+    document.documentElement.style.removeProperty('--arya-font');
+  }
+}
+
+function canvasSignatureFor(state, orientation) {
+  try {
+    return JSON.stringify({
+      pageId: state.pageId || null,
+      workspaceId: state.workspaceId || null,
+      name: state.pageName || '',
+      widgets: state.widgets || [],
+      appearance: state.appearance || null,
+      pageAppearance: state.pageAppearance || null,
+      background: state.background || null,
+      keypadButtons: state.keypadButtons || [],
+      allButtons: state.allButtons || [],
+      orientation
+    });
+  } catch (e) {
+    return String(Date.now());
+  }
+}
+
+function renderCanvasPage(state) {
+  const host = document.getElementById('canvasHost');
+  const runtime = window.AryaDock && window.AryaDock.runtime;
+  if (!host) return;
+  if (!runtime) {
+    host.textContent = '';
+    const notice = document.createElement('div');
+    notice.className = 'w-missing';
+    notice.textContent = 'Canvas runtime failed to load.';
+    host.appendChild(notice);
+    return;
+  }
+  const orientation = window.innerWidth < window.innerHeight ? 'upright' : 'landscape';
+  const signature = canvasSignatureFor(state, orientation);
+  if (signature === lastCanvasSignature && host.__aryaRuntimeController) {
+    return;
+  }
+  lastCanvasSignature = signature;
+  canvasRuntimeController = runtime.mountCanvas(host, {
+    widgets: Array.isArray(state.widgets) ? state.widgets : [],
+    appearance: state.appearance || null,
+    pageAppearance: state.pageAppearance || null,
+    background: state.background || null,
+    pageId: state.pageId || null,
+    pageName: state.pageName || '',
+    workspaceId: state.workspaceId || null,
+    keypadButtons: Array.isArray(state.keypadButtons) ? state.keypadButtons : [],
+    allButtons: Array.isArray(state.allButtons) ? state.allButtons : []
+  }, {
+    mode: 'panel',
+    orientation,
+    send: sendWsMessage
+  });
+}
+
+let lastPageTransitionDir = 0;
+let lastCarouselPageKey = '';
+let pbPageTitleTimer = null;
+
+const reticlePanelStoreListeners = new Set();
+function notifyReticleStore() {
+  for (const listener of reticlePanelStoreListeners) {
+    try { listener(); } catch (_) {}
+  }
+}
+
+function registerReticleStore() {
+  try {
+    const reg = window.ReticleSdk?.registerStore || window.ReticleSdk?.reticle?.registerStore;
+    if (typeof reg !== 'function') return;
+    reg('panel', () => ({
+      role: userRole,
+      canEdit,
+      isEditMode,
+      activeLens,
+      workspaceId: (currentServerState && currentServerState.workspaceId) || navigationState.workspaceId,
+      pageIndex: (currentServerState && currentServerState.pageIndex) || 0,
+      pageKind: (currentServerState && currentServerState.pageKind) || 'keypad',
+      pageName: (currentServerState && currentServerState.pageName) || '',
+      buttonCount: Array.isArray(currentButtons) ? currentButtons.length : 0
+    }), (listener) => {
+      reticlePanelStoreListeners.add(listener);
+      return () => reticlePanelStoreListeners.delete(listener);
+    });
+  } catch (_) {}
+}
+
+registerReticleStore();
+
+function emitDeckSignal(name, data) {
+  try {
+    window.ReticleSdk?.reticle?.signal?.(name, data);
+  } catch (_) {}
+}
+
+function showPbPageTitle(text) {
+  if (!pbPageTitle || !text) return;
+  pbPageTitle.textContent = text;
+  pbPageTitle.classList.add('visible');
+  if (pbPageTitleTimer) clearTimeout(pbPageTitleTimer);
+  pbPageTitleTimer = setTimeout(() => {
+    pbPageTitle.classList.remove('visible');
+  }, 1400);
+}
+
+function renderOperatorBar() {
+  if (pbOpConnDot) {
+    const isOnline = connectionStatus && connectionStatus.classList.contains('connected');
+    pbOpConnDot.classList.toggle('online', Boolean(isOnline));
+  }
+}
+
+function getOperatorFlatPages(state) {
+  const flat = [];
+  const workspaces = Array.isArray(currentWorkspaces) && currentWorkspaces.length > 0
+    ? currentWorkspaces
+    : [{ id: state.workspaceId || 'developer', name: state.workspaceName || 'Workspace', icon: state.workspaceIcon || '', pages: state.pages || [] }];
+  for (const w of workspaces) {
+    if (!w || !w.id) continue;
+    const pages = Array.isArray(w.pages) && w.pages.length > 0
+      ? w.pages
+      : [{ id: 'page-1', name: w.name || w.id, kind: 'keypad' }];
+    pages.forEach((p, idx) => {
+      flat.push({
+        workspaceId: w.id,
+        workspaceName: w.name || w.id,
+        workspaceIcon: w.icon || '',
+        pageIndex: idx,
+        pageId: (p && p.id) || `page-${idx + 1}`,
+        name: (p && p.name) || `Page ${idx + 1}`
+      });
+    });
+  }
+  return flat;
+}
+
+function navigateOperatorFlatPage(target, dir) {
+  if (!target || !ws || ws.readyState !== WebSocket.OPEN) return;
+  lastPageTransitionDir = dir;
+  triggerHaptic(12);
+  const currentWsId = (currentServerState && currentServerState.workspaceId) || (navigationState && navigationState.workspaceId);
+  if (target.workspaceId === currentWsId) {
+    ws.send(JSON.stringify({ type: 'SET_PAGE_INDEX', pageIndex: target.pageIndex }));
+  } else {
+    ws.send(JSON.stringify({ type: 'SET_WORKSPACE', workspaceId: target.workspaceId, pageIndex: target.pageIndex }));
+  }
+}
+
+function triggerCarouselAnimation(state) {
+  if (!panelCarouselViewport || !state) return;
+  const pageKey = `${state.workspaceId || ''}:${state.pageIndex || 0}:${state.pageId || ''}`;
+  if (lastCarouselPageKey && pageKey !== lastCarouselPageKey) {
+    emitDeckSignal('deck:page-changed', {
+      workspaceId: state.workspaceId || '',
+      pageIndex: state.pageIndex || 0,
+      pageNumber: state.pageNumber || 1
+    });
+  }
+  if (lastCarouselPageKey && pageKey !== lastCarouselPageKey && lastPageTransitionDir !== 0) {
+    panelCarouselViewport.classList.remove('pb-anim-next', 'pb-anim-prev');
+    void panelCarouselViewport.offsetWidth;
+    panelCarouselViewport.classList.add(lastPageTransitionDir > 0 ? 'pb-anim-next' : 'pb-anim-prev');
+    if (document.body.classList.contains('is-operator')) {
+      showPbPageTitle(state.pageName || `Page ${state.pageNumber || 1}`);
+    }
+  }
+  lastCarouselPageKey = pageKey;
+  lastPageTransitionDir = 0;
+}
+
+function renderCarouselPageBar(state) {
+  if (!carouselPageBar) return;
+  carouselPageBar.textContent = '';
+  if (currentFolderStack.length > 0) {
+    carouselPageBar.style.display = 'none';
+    return;
+  }
+
+  if (!canEdit) {
+    const flat = getOperatorFlatPages(state);
+    if (flat.length === 0) {
+      carouselPageBar.style.display = 'none';
+      return;
+    }
+    carouselPageBar.style.display = '';
+    const activeWsId = state.workspaceId || (navigationState && navigationState.workspaceId);
+    const activePageIdx = Number.isInteger(state.pageIndex) ? state.pageIndex : ((state.pageNumber || 1) - 1);
+    const currentFlatIdx = flat.findIndex(item => item.workspaceId === activeWsId && item.pageIndex === activePageIdx);
+    flat.forEach((item, idx) => {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      const active = idx === currentFlatIdx;
+      pill.className = 'pb-page-pill' + (active ? ' active' : '');
+      pill.setAttribute('role', 'tab');
+      pill.setAttribute('aria-selected', active ? 'true' : 'false');
+      pill.title = `${item.workspaceName} — ${item.name}`;
+      const dot = document.createElement('span');
+      dot.className = 'pb-page-dot';
+      const label = document.createElement('span');
+      label.textContent = item.name;
+      pill.appendChild(dot);
+      pill.appendChild(label);
+      pill.addEventListener('click', () => {
+        if (idx === currentFlatIdx) return;
+        navigateOperatorFlatPage(item, idx > currentFlatIdx ? 1 : -1);
+      });
+      carouselPageBar.appendChild(pill);
+    });
+    return;
+  }
+
+  const pages = state && Array.isArray(state.pages) ? state.pages : [];
+  if (pages.length === 0) {
+    carouselPageBar.style.display = 'none';
+    return;
+  }
+  carouselPageBar.style.display = '';
+  const activeIdx = Number.isInteger(state.pageIndex) ? state.pageIndex : ((state.pageNumber || 1) - 1);
+  pages.forEach((p, idx) => {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'pb-page-pill' + (idx === activeIdx ? ' active' : '');
+    pill.setAttribute('role', 'tab');
+    pill.setAttribute('aria-selected', idx === activeIdx ? 'true' : 'false');
+    pill.dataset.pageIndex = String(idx);
+    const dot = document.createElement('span');
+    dot.className = 'pb-page-dot';
+    const label = document.createElement('span');
+    label.textContent = p && p.name ? p.name : `Page ${idx + 1}`;
+    pill.appendChild(dot);
+    pill.appendChild(label);
+    pill.addEventListener('click', () => {
+      if (idx === activeIdx) return;
+      lastPageTransitionDir = idx > activeIdx ? 1 : -1;
+      triggerHaptic(12);
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'SET_PAGE_INDEX', pageIndex: idx }));
+      }
+    });
+    carouselPageBar.appendChild(pill);
+  });
+}
+
+function renderActivePage() {
+  const state = currentServerState;
+  if (!state) return;
+  const host = document.getElementById('canvasHost');
+  const bezel = keypadGrid ? keypadGrid.closest('.m-keypad-bezel') : null;
+  const isCanvas = currentPageKind === 'canvas' && state.pageKind === 'canvas';
+
+  applyGlobalAppearance(state.appearance);
+  triggerCarouselAnimation(state);
+  renderCarouselPageBar(state);
+  renderOperatorBar();
+  notifyReticleStore();
+
+  if (!isCanvas) {
+    if (bezel) bezel.classList.remove('is-canvas');
+    if (host) host.classList.add('hidden');
+    if (window.AryaDock && window.AryaDock.runtime) {
+      if (canvasRuntimeController && typeof canvasRuntimeController.destroy === 'function') {
+        try { canvasRuntimeController.destroy(); } catch (e) {}
+      }
+      canvasRuntimeController = null;
+      window.AryaDock.runtime.clearView(sendWsMessage);
+    }
+    lastCanvasSignature = '';
+    if (keypadGrid) keypadGrid.style.display = '';
+    if (categoryLensStrip && currentFolderStack.length === 0) {
+      categoryLensStrip.style.display = '';
+    }
+    renderKeypadState();
+    return;
+  }
+
+  if (bezel) bezel.classList.add('is-canvas');
+  if (host) host.classList.remove('hidden');
+  if (keypadGrid) keypadGrid.style.display = 'none';
+  if (categoryLensStrip) categoryLensStrip.style.display = 'none';
+  if (btnPagePrev) {
+    btnPagePrev.disabled = false;
+    btnPagePrev.classList.remove('disabled');
+  }
+  if (btnPageNext) {
+    btnPageNext.disabled = false;
+    btnPageNext.classList.remove('disabled');
+  }
+  const canvasPageNum = state.pageNumber || 1;
+  updatePageInfo(
+    canvasPageNum,
+    state.totalPages || 1,
+    state.pageName || `Page ${canvasPageNum}`
+  );
+  renderCanvasPage(state);
+}
+
 function handleServerMessage(data) {
   switch (data.type) {
     case 'INIT':
@@ -896,7 +1245,7 @@ function handleServerMessage(data) {
     case 'NAV_CHANGE': {
       if (data.role !== undefined) userRole = data.role;
       if (data.canEdit !== undefined) {
-        canEdit = Boolean(data.canEdit);
+        canEdit = forceOperatorMode ? false : Boolean(data.canEdit);
         updateEditorUI();
         if (canEdit) {
           loadSuggestedDirectories();
@@ -984,12 +1333,15 @@ function handleServerMessage(data) {
         }
       }
 
+      currentServerState = data;
+      currentPageKind = data.pageKind === 'canvas' ? 'canvas' : (data.pageKind === 'folder' ? 'folder' : 'keypad');
+
       renderWorkspaces(currentWorkspaces, activeWsId);
       updateActiveModeButtons(activeWsId);
       if (workspaceSettingsModal && !workspaceSettingsModal.classList.contains('hidden')) {
         renderWorkspaceList();
       }
-      renderKeypadState();
+      renderActivePage();
       updateConnectionUI('connected');
 
       // First-run automatic onboarding launch
@@ -1000,9 +1352,17 @@ function handleServerMessage(data) {
       break;
     }
 
+    case 'WIDGET_DATA': {
+      if (window.AryaDock && window.AryaDock.runtime) {
+        window.AryaDock.runtime.handleData(data);
+      }
+      break;
+    }
+
     case 'ROLE_UPDATE':
       userRole = data.role;
-      canEdit = Boolean(data.canEdit);
+      if (data.canEdit) forceOperatorMode = false;
+      canEdit = forceOperatorMode ? false : Boolean(data.canEdit);
       updateEditorUI();
       if (canEdit) {
         if (unlockModal) unlockModal.classList.add('hidden');
@@ -1094,6 +1454,9 @@ function renderWorkspaces(workspaces, activeWorkspaceId) {
     btn.className = 'm-mode-btn';
     btn.dataset.workspace = wsItem.id;
     btn.dataset.profile = wsItem.id;
+    btn.dataset.testid = wsItem.id === 'developer'
+      ? 'btn-mode-m1'
+      : (wsItem.id === 'media' ? 'btn-mode-m2' : `btn-mode-${wsItem.id}`);
 
     if (wsItem.id === activeWorkspaceId) {
       btn.classList.add('active');
@@ -1249,6 +1612,7 @@ function renderButtons(buttons) {
     const isBackTile = (btnData.id === '__back__' || btnData.actionType === 'folder_back');
     const keyEl = document.createElement('div');
     keyEl.className = `m-lcd-key ${(isEditMode && canEdit && !isBackTile) ? 'edit-mode' : ''} ${isBackTile ? 'm-back-tile' : ''}`;
+    keyEl.dataset.testid = `keypad-tile-${i}`;
     keyEl.dataset.buttonId = btnData.id !== undefined ? btnData.id : i;
     if (isBackTile) {
       keyEl.dataset.isBack = 'true';
@@ -1272,12 +1636,37 @@ function renderButtons(buttons) {
     keyEl.appendChild(labelEl);
     keyEl.appendChild(sublabelEl);
 
-    // Pointer events for instant low latency clicks
-    keyEl.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      triggerHaptic(20);
-      keyEl.classList.add('pressed');
+    // Pointer events with swipe-vs-tap guard so carousel swipes never trigger keys
+    let keyDownId = null;
+    let keyDownX = 0;
+    let keyDownY = 0;
+    let keyMoved = false;
 
+    keyEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      keyDownId = e.pointerId;
+      keyDownX = e.clientX;
+      keyDownY = e.clientY;
+      keyMoved = false;
+      keyEl.classList.add('pressed');
+    });
+
+    keyEl.addEventListener('pointermove', (e) => {
+      if (keyDownId !== e.pointerId || keyMoved) return;
+      if (Math.hypot(e.clientX - keyDownX, e.clientY - keyDownY) > 10) {
+        keyMoved = true;
+        keyEl.classList.remove('pressed');
+      }
+    });
+
+    keyEl.addEventListener('pointerup', (e) => {
+      keyEl.classList.remove('pressed');
+      if (keyDownId !== e.pointerId) return;
+      keyDownId = null;
+      const dist = Math.hypot(e.clientX - keyDownX, e.clientY - keyDownY);
+      if (keyMoved || dist > 12) return;
+
+      triggerHaptic(20);
       if (isBackTile) {
         sendButtonClick('__back__');
       } else if (isEditMode && canEdit) {
@@ -1287,10 +1676,13 @@ function renderButtons(buttons) {
       }
     });
 
-    const removePressed = () => keyEl.classList.remove('pressed');
-    keyEl.addEventListener('pointerup', removePressed);
-    keyEl.addEventListener('pointercancel', removePressed);
-    keyEl.addEventListener('pointerleave', removePressed);
+    const cancelKeyPress = () => {
+      keyDownId = null;
+      keyMoved = false;
+      keyEl.classList.remove('pressed');
+    };
+    keyEl.addEventListener('pointercancel', cancelKeyPress);
+    keyEl.addEventListener('pointerleave', cancelKeyPress);
 
     // HTML5 Drag & Drop handlers (active only for editors and non-back tiles)
     if (canEdit && !isBackTile) {
@@ -1405,16 +1797,28 @@ function flashButtonAck(buttonId) {
   }
 }
 
-// Steering Shift Paddles
+// Steering Shift Paddles & Carousel Swipe
 btnPagePrev.addEventListener('click', () => {
   if (currentFolderStack.length > 0) return;
   triggerHaptic(15);
+  lastPageTransitionDir = -1;
   if (activeLens !== 'all') {
     if (virtualSubPageIndex > 0) {
       virtualSubPageIndex--;
       renderKeypadState();
     }
     return;
+  }
+  if (!canEdit && currentServerState) {
+    const flat = getOperatorFlatPages(currentServerState);
+    if (flat.length > 1) {
+      const activeWsId = currentServerState.workspaceId || (navigationState && navigationState.workspaceId);
+      const activePageIdx = Number.isInteger(currentServerState.pageIndex) ? currentServerState.pageIndex : ((currentServerState.pageNumber || 1) - 1);
+      const idx = flat.findIndex(item => item.workspaceId === activeWsId && item.pageIndex === activePageIdx);
+      const prevIdx = idx > 0 ? idx - 1 : flat.length - 1;
+      navigateOperatorFlatPage(flat[prevIdx], -1);
+      return;
+    }
   }
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type: 'PAGE_PREV' }));
@@ -1424,6 +1828,7 @@ btnPagePrev.addEventListener('click', () => {
 btnPageNext.addEventListener('click', () => {
   if (currentFolderStack.length > 0) return;
   triggerHaptic(15);
+  lastPageTransitionDir = 1;
   if (activeLens !== 'all') {
     const matchingButtons = cachedAllButtons.filter(b => classifyClientButton(b) === activeLens);
     const totalVirtualPages = Math.max(1, Math.ceil(matchingButtons.length / 15));
@@ -1433,10 +1838,99 @@ btnPageNext.addEventListener('click', () => {
     }
     return;
   }
+  if (!canEdit && currentServerState) {
+    const flat = getOperatorFlatPages(currentServerState);
+    if (flat.length > 1) {
+      const activeWsId = currentServerState.workspaceId || (navigationState && navigationState.workspaceId);
+      const activePageIdx = Number.isInteger(currentServerState.pageIndex) ? currentServerState.pageIndex : ((currentServerState.pageNumber || 1) - 1);
+      const idx = flat.findIndex(item => item.workspaceId === activeWsId && item.pageIndex === activePageIdx);
+      const nextIdx = (idx >= 0 && idx < flat.length - 1) ? idx + 1 : 0;
+      navigateOperatorFlatPage(flat[nextIdx], 1);
+      return;
+    }
+  }
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type: 'PAGE_NEXT' }));
   }
 });
+
+if (pbOpUnlock) {
+  pbOpUnlock.addEventListener('click', () => {
+    openUnlockModal();
+  });
+}
+
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+  const tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (currentFolderStack.length > 0) return;
+  if (ev.key === 'ArrowLeft') btnPagePrev.click();
+  else btnPageNext.click();
+});
+
+if (panelCarouselViewport) {
+  let swipeStartX = 0;
+  let swipeStartY = 0;
+  let swipeTracking = false;
+  let swipeMoved = false;
+  let suppressCarouselClick = false;
+  let suppressClickTimer = null;
+
+  panelCarouselViewport.addEventListener('click', (ev) => {
+    if (!suppressCarouselClick) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    suppressCarouselClick = false;
+    if (suppressClickTimer) {
+      clearTimeout(suppressClickTimer);
+      suppressClickTimer = null;
+    }
+  }, true);
+
+  panelCarouselViewport.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    if (currentFolderStack.length > 0 || isEditMode) return;
+    if (ev.target && ev.target.closest && ev.target.closest('input, select, textarea')) return;
+    swipeStartX = ev.clientX;
+    swipeStartY = ev.clientY;
+    swipeTracking = true;
+    swipeMoved = false;
+  });
+
+  panelCarouselViewport.addEventListener('pointermove', (ev) => {
+    if (!swipeTracking) return;
+    const dx = ev.clientX - swipeStartX;
+    const dy = ev.clientY - swipeStartY;
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
+      swipeMoved = true;
+    }
+  });
+
+  panelCarouselViewport.addEventListener('pointerup', (ev) => {
+    if (!swipeTracking) return;
+    swipeTracking = false;
+    const dx = ev.clientX - swipeStartX;
+    const dy = ev.clientY - swipeStartY;
+    if (swipeMoved) {
+      suppressCarouselClick = true;
+      if (suppressClickTimer) clearTimeout(suppressClickTimer);
+      suppressClickTimer = setTimeout(() => {
+        suppressCarouselClick = false;
+        suppressClickTimer = null;
+      }, 300);
+    }
+    swipeMoved = false;
+    if (Math.abs(dx) < 48 || Math.abs(dy) > Math.abs(dx)) return;
+    if (dx < 0) btnPageNext.click();
+    else btnPagePrev.click();
+  });
+
+  panelCarouselViewport.addEventListener('pointercancel', () => {
+    swipeTracking = false;
+    swipeMoved = false;
+  });
+}
 
 // Folder Breadcrumb Back Button
 if (btnBreadcrumbBack) {
@@ -1553,6 +2047,7 @@ btnEdit.addEventListener('click', () => {
   }
   isEditMode = !isEditMode;
   btnEdit.classList.toggle('active', isEditMode);
+  document.body.classList.toggle('is-editing', Boolean(isEditMode && canEdit));
   renderButtons(currentButtons);
 });
 
@@ -1634,6 +2129,13 @@ window.addEventListener('resize', () => {
   const showAddTile = (isEditMode && canEdit && currentButtons.length < 15);
   const count = showAddTile ? currentButtons.length + 1 : currentButtons.length;
   updateDynamicGridSizing(Math.max(1, count));
+  if (currentPageKind === 'canvas' && currentServerState && currentServerState.pageKind === 'canvas') {
+    // Orientation changes switch the grid contract (12x vs 6 columns).
+    clearTimeout(window.__aryaCanvasResizeTimer);
+    window.__aryaCanvasResizeTimer = setTimeout(() => {
+      if (currentPageKind === 'canvas' && currentServerState) renderCanvasPage(currentServerState);
+    }, 120);
+  }
 });
 
 // Key Configuration Modal
@@ -1773,15 +2275,23 @@ btnWakeLock.addEventListener('click', async () => {
 });
 
 // Fullscreen
-btnFullscreen.addEventListener('click', () => {
+function syncFullscreenButtons() {
+  const isFs = Boolean(document.fullscreenElement);
+  if (btnFullscreen) btnFullscreen.classList.toggle('active', isFs);
+  if (pbOpFullscreen) pbOpFullscreen.classList.toggle('active', isFs);
+}
+
+function toggleFullscreen() {
   if (!document.fullscreenElement) {
     document.documentElement.requestFullscreen().catch(() => {});
-    btnFullscreen.classList.add('active');
   } else {
     document.exitFullscreen().catch(() => {});
-    btnFullscreen.classList.remove('active');
   }
-});
+}
+
+document.addEventListener('fullscreenchange', syncFullscreenButtons);
+if (btnFullscreen) btnFullscreen.addEventListener('click', toggleFullscreen);
+if (pbOpFullscreen) pbOpFullscreen.addEventListener('click', toggleFullscreen);
 
 // Category Lens Strip
 if (categoryLensStrip) {

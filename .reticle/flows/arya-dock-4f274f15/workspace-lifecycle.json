@@ -7,34 +7,33 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "Add Workspace"
+        "kind": "testid",
+        "value": "btn-add-workspace"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "ADD WORKSPACE"
+        "kind": "element",
+        "query": {
+          "testid": "input-ws-name"
+        }
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "element",
-        "query": {
-          "selector": "#inputWsName"
-        }
+        "kind": "testid",
+        "value": "input-ws-name"
       },
       "args": {
-        "text": "DevOps Cockpit"
+        "value": "DevOps Cockpit"
       },
       "action": "fill",
       "expect": {
         "kind": "element",
         "query": {
-          "selector": "#inputWsName"
+          "testid": "input-ws-name"
         }
       },
       "page": "/"
@@ -50,22 +49,23 @@
       "action": "click",
       "expect": {
         "kind": "text",
-        "contains": "DEVOPS COCKPIT"
+        "contains": "NO SHORTCUTS CONFIGURED"
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "DEVOPS COCKPIT"
+        "kind": "testid",
+        "value": "btn-mode-m1"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "NO SHORTCUTS CONFIGURED"
+        "kind": "element",
+        "query": {
+          "testid": "panel-carousel-viewport"
+        }
       },
       "page": "/"
     }

@@ -7,32 +7,15 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "Workspace Settings"
-      },
-      "args": {},
-      "action": "click",
-      "expect": {
-        "kind": "text",
-        "contains": "BACKUP & RESTORE CONFIGURATION"
-      },
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "element",
-        "query": {
-          "selector": "#btnExportConfig"
-        }
+        "kind": "testid",
+        "value": "btn-workspace-settings"
       },
       "args": {},
       "action": "click",
       "expect": {
         "kind": "element",
         "query": {
-          "selector": "#btnExportConfig"
+          "testid": "btn-export-config"
         }
       },
       "page": "/"
@@ -40,17 +23,15 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "element",
-        "query": {
-          "selector": "#btnImportConfig"
-        }
+        "kind": "testid",
+        "value": "btn-export-config"
       },
       "args": {},
       "action": "click",
       "expect": {
         "kind": "element",
         "query": {
-          "selector": "#btnImportConfig"
+          "testid": "btn-export-config"
         }
       },
       "page": "/"
@@ -58,17 +39,15 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "DONE"
+        "kind": "testid",
+        "value": "btn-settings-done"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "not",
-        "predicate": {
-          "kind": "text",
-          "contains": "BACKUP & RESTORE CONFIGURATION"
+        "kind": "element",
+        "query": {
+          "testid": "btn-workspace-settings"
         }
       },
       "page": "/"

@@ -7,30 +7,64 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "+"
+        "kind": "testid",
+        "value": "panel-edit-btn"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "TILES"
+        "kind": "element",
+        "query": {
+          "testid": "btn-add-tile"
+        }
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "−"
+        "kind": "testid",
+        "value": "btn-add-tile"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "TILES"
+        "kind": "element",
+        "query": {
+          "testid": "btn-remove-tile"
+        }
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "btn-remove-tile"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "btn-add-tile"
+        }
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "panel-edit-btn"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "panel-edit-btn"
+        }
       },
       "page": "/"
     }

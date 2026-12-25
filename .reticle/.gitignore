@@ -34,3 +34,5 @@ cloud-state.json
 issues.json
 *.log
 *.tmp
+# Added by Reticle: screen recordings of your app, kept on this machine.
+recordings/

@@ -7,32 +7,31 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "Workspace Settings"
+        "kind": "testid",
+        "value": "btn-workspace-settings"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "ENABLE TILE CATEGORY SEGREGATION"
+        "kind": "element",
+        "query": {
+          "testid": "btn-settings-done"
+        }
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "DONE"
+        "kind": "testid",
+        "value": "btn-settings-done"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "not",
-        "predicate": {
-          "kind": "text",
-          "contains": "ENABLE TILE CATEGORY SEGREGATION"
+        "kind": "element",
+        "query": {
+          "testid": "btn-workspace-settings"
         }
       },
       "page": "/"

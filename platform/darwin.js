@@ -54,7 +54,11 @@ module.exports = {
     return {
       activeWindow: false,
       media: false,
-      applications: true
+      applications: true,
+      metrics: false,
+      processes: false,
+      killProcess: false,
+      mediaInfo: false
     };
   },
 

@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const path = require('path');
 const {
   quoteForShell,
   buildActionCommand,
@@ -20,32 +21,59 @@ test('Terminal: quoteForShell safely escapes arbitrary strings', () => {
 
 test('Terminal: buildActionCommand builds valid CLI arguments for all supported terminals', () => {
   const defaultShell = getDefaultShell();
-  const testDir = '/tmp/arya-test-repo';
+  const posixShell = '/bin/bash';
+  const testDir = path.resolve('/tmp/arya-test-repo');
 
-  // 1. Background mode execution
+  // 1. Background mode execution (POSIX shell)
   const bgCmd = buildActionCommand({
     id: 1,
     actionType: 'shell',
     command: 'git status',
     terminalMode: 'background',
     workingDir: testDir
-  }, { ignoreDirExists: true });
+  }, { shell: posixShell, ignoreDirExists: true });
 
-  assert.equal(bgCmd.bin, defaultShell);
+  assert.equal(bgCmd.bin, posixShell);
   assert.equal(bgCmd.isBackground, true);
-  assert.equal(bgCmd.shellBin, defaultShell);
+  assert.equal(bgCmd.shellBin, posixShell);
   assert.deepEqual(bgCmd.shellArgs, ['-i', '-l', '-c', 'git status']);
   assert.deepEqual(bgCmd.args, ['-i', '-l', '-c', 'git status']);
   assert.equal(bgCmd.options.cwd, testDir);
 
-  // Pure shell background launch
+  // Pure shell background launch (POSIX)
   const pureBash = buildActionCommand({
     id: 2,
     actionType: 'shell',
     command: 'bash',
     terminalMode: 'background'
-  });
+  }, { shell: posixShell });
   assert.deepEqual(pureBash.args, ['-i', '-l']);
+
+  // Background mode execution (Windows PowerShell)
+  const psShell = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+  const psBgCmd = buildActionCommand({
+    id: 10,
+    actionType: 'shell',
+    command: 'Get-Process',
+    terminalMode: 'background',
+    workingDir: testDir
+  }, { shell: psShell, ignoreDirExists: true });
+  assert.equal(psBgCmd.bin, psShell);
+  assert.equal(psBgCmd.isBackground, true);
+  assert.equal(psBgCmd.options.windowsHide, true);
+  assert.deepEqual(psBgCmd.args, ['-NoLogo', '-NoProfile', '-Command', 'Get-Process']);
+
+  // Background mode execution (Windows cmd)
+  const cmdShell = 'C:\\Windows\\System32\\cmd.exe';
+  const cmdBgCmd = buildActionCommand({
+    id: 11,
+    actionType: 'shell',
+    command: 'dir',
+    terminalMode: 'background'
+  }, { shell: cmdShell, ignoreDirExists: true });
+  assert.equal(cmdBgCmd.bin, cmdShell);
+  assert.equal(cmdBgCmd.options.windowsHide, true);
+  assert.deepEqual(cmdBgCmd.args, ['/C', 'dir']);
 
   // 2. Terminal Emulators: CLI flags verification
   const testButton = {
@@ -58,8 +86,40 @@ test('Terminal: buildActionCommand builds valid CLI arguments for all supported 
     keepOpen: true
   };
 
+  // Windows Terminal (wt.exe)
+  const wtCmd = buildActionCommand(testButton, {
+    shell: psShell,
+    terminal: { name: 'wt', path: 'C:\\Users\\test\\AppData\\Local\\Microsoft\\WindowsApps\\wt.exe' },
+    ignoreDirExists: true
+  });
+  assert.equal(wtCmd.isTerminal, true);
+  assert.ok(wtCmd.args.includes('new-tab'));
+  assert.ok(wtCmd.args.includes('--title'));
+  assert.ok(wtCmd.args.includes('-d'));
+  assert.ok(wtCmd.args.includes('--'));
+  assert.ok(wtCmd.args.includes(psShell));
+  assert.ok(wtCmd.args.includes('-NoExit'));
+  assert.ok(wtCmd.args.includes('-Command'));
+
+  // PowerShell standalone window (uses hidden Start-Process launcher with -EncodedCommand to bypass DETACHED_PROCESS)
+  const psTermCmd = buildActionCommand(testButton, {
+    shell: psShell,
+    terminal: { name: 'powershell', path: psShell },
+    ignoreDirExists: true
+  });
+  assert.equal(psTermCmd.bin, psShell);
+  assert.equal(psTermCmd.options.windowsHide, true);
+  assert.ok(psTermCmd.args.includes('-WindowStyle'));
+  assert.ok(psTermCmd.args.includes('Hidden'));
+  const launcherIdx = psTermCmd.args.indexOf('-Command');
+  assert.ok(launcherIdx !== -1);
+  assert.ok(psTermCmd.args[launcherIdx + 1].includes('Start-Process'));
+  assert.ok(psTermCmd.args[launcherIdx + 1].includes('-NoExit'));
+  assert.ok(psTermCmd.args[launcherIdx + 1].includes('-EncodedCommand'));
+
   // Ptyxis: --tab, -d dir, -T title, -- shell -i -l -c script
   const ptyxisCmd = buildActionCommand(testButton, {
+    shell: posixShell,
     terminal: { name: 'ptyxis', path: '/usr/bin/ptyxis' },
     ignoreDirExists: true
   });
@@ -68,7 +128,7 @@ test('Terminal: buildActionCommand builds valid CLI arguments for all supported 
   assert.equal(ptyxisCmd.terminalBin, '/usr/bin/ptyxis');
   assert.deepEqual(ptyxisCmd.terminalArgs, ptyxisCmd.args);
   assert.equal(ptyxisCmd.rawCommand, 'htop');
-  assert.ok(ptyxisCmd.innerScript.includes(quoteForShell(defaultShell)));
+  assert.ok(ptyxisCmd.innerScript.includes(quoteForShell(posixShell)));
   assert.ok(ptyxisCmd.args.includes('--tab'));
   assert.ok(ptyxisCmd.args.includes('-d'));
   assert.ok(ptyxisCmd.args.includes('-T'));
@@ -253,7 +313,7 @@ test('Terminal: executeAction handles spawn errors gracefully without uncaught e
 test('Terminal: getDefaultShell and getDefaultTerminal return valid paths', () => {
   const shell = getDefaultShell();
   assert.ok(shell && typeof shell === 'string');
-  assert.ok(shell.startsWith('/'));
+  assert.ok(path.isAbsolute(shell));
 
   const term = getDefaultTerminal();
   assert.ok(term && typeof term === 'object');

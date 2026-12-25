@@ -23,6 +23,7 @@ const {
   generateSafeWorkspaceId,
   migrateV0ToV1,
   migrateV1ToV2,
+  migrateV2ToV3,
   migrateConfig,
   loadConfig,
   saveConfigAtomic
@@ -335,8 +336,8 @@ test('Config: atomic persistence and error handling', () => {
   }
 });
 
-test('Schema: CURRENT_SCHEMA_VERSION is 2 and migrations are pure functions', () => {
-  assert.equal(CURRENT_SCHEMA_VERSION, 2);
+test('Schema: CURRENT_SCHEMA_VERSION is 3 and migrations are pure functions', () => {
+  assert.equal(CURRENT_SCHEMA_VERSION, 3);
 
   // Pure function migration v0 -> v1
   const v0Config = {
@@ -357,10 +358,22 @@ test('Schema: CURRENT_SCHEMA_VERSION is 2 and migrations are pure functions', ()
   assert.equal(v2Config.workspaces[0].id, 'developer');
   assert.equal(v2Config.workspaces[0].origin, 'builtin');
 
-  // migrateConfig handles missing schemaVersion as v0 and migrates v0 -> v1 -> v2
+  // Pure function migration v2 -> v3
+  const v3Config = migrateV2ToV3(v2Config);
+  assert.equal(v3Config.schemaVersion, 3);
+  assert.equal(v2Config.schemaVersion, 2, 'Original v2Config must not be mutated by pure migration');
+  assert.equal(v2Config.workspaces[0].pages[0].kind, undefined);
+  assert.equal(v3Config.workspaces[0].pages[0].id, 'page-1');
+  assert.equal(v3Config.workspaces[0].pages[0].kind, 'keypad');
+  assert.equal(v3Config.workspaces[0].pages[0].buttons.length, 0);
+  assert.equal(v3Config.appearance.theme, 'cockpit');
+
+  // migrateConfig handles missing schemaVersion as v0 and migrates v0 -> v1 -> v2 -> v3
   const migrated = migrateConfig(v0Config);
-  assert.equal(migrated.schemaVersion, 2);
+  assert.equal(migrated.schemaVersion, 3);
   assert.ok(Array.isArray(migrated.workspaces));
+  assert.equal(migrated.workspaces[0].pages[0].kind, 'keypad');
+  assert.ok(migrated.appearance);
 });
 
 test('Schema: migrateV1ToV2 converts profiles into workspaces with full fidelity and backwards compatibility', () => {
@@ -572,7 +585,7 @@ test('Schema: saveConfigAtomic cleans up stale deleted profiles', () => {
   }
 });
 
-test('Schema: sequential migrations v0 -> v1 -> v2 and v1 -> v2', () => {
+test('Schema: sequential migrations v0 -> v3 and v1 -> v3', () => {
   // v0 (no schemaVersion)
   const v0 = {
     activeProfile: 'developer',
@@ -581,9 +594,11 @@ test('Schema: sequential migrations v0 -> v1 -> v2 and v1 -> v2', () => {
     }
   };
   const v0Migrated = migrateConfig(v0);
-  assert.equal(v0Migrated.schemaVersion, 2);
+  assert.equal(v0Migrated.schemaVersion, 3);
   assert.ok(Array.isArray(v0Migrated.workspaces));
   assert.equal(v0Migrated.workspaces[0].id, 'developer');
+  assert.equal(v0Migrated.workspaces[0].pages[0].kind, 'keypad');
+  assert.ok(v0Migrated.workspaces[0].pages[0].id);
 
   // v1 (schemaVersion: 1)
   const v1 = {
@@ -594,9 +609,29 @@ test('Schema: sequential migrations v0 -> v1 -> v2 and v1 -> v2', () => {
     }
   };
   const v1Migrated = migrateConfig(v1);
-  assert.equal(v1Migrated.schemaVersion, 2);
+  assert.equal(v1Migrated.schemaVersion, 3);
   assert.ok(Array.isArray(v1Migrated.workspaces));
   assert.equal(v1Migrated.workspaces[0].id, 'developer');
+  assert.equal(v1Migrated.workspaces[0].pages[0].kind, 'keypad');
+
+  // v2 (schemaVersion: 2) migrates to v3 without changing keypad buttons
+  const v2 = {
+    schemaVersion: 2,
+    workspaces: [{
+      id: 'developer',
+      name: 'Dev',
+      pages: [{
+        pageNumber: 1,
+        name: 'Keys',
+        buttons: [{ id: 0, label: 'TERM', color: '#1c69d4', actionType: 'shell', command: 'echo hi' }]
+      }]
+    }]
+  };
+  const v2Migrated = migrateConfig(v2);
+  assert.equal(v2Migrated.schemaVersion, 3);
+  assert.equal(v2Migrated.workspaces[0].pages[0].kind, 'keypad');
+  assert.equal(v2Migrated.workspaces[0].pages[0].id, 'page-1');
+  assert.deepEqual(v2Migrated.workspaces[0].pages[0].buttons, v2.workspaces[0].pages[0].buttons);
 });
 
 test('Schema: loads legacy v0 config and writes backup on first save', () => {
@@ -675,7 +710,7 @@ test('Schema: rejects future unsupported schemaVersion greater than CURRENT_SCHE
 
     assert.throws(() => {
       loadConfig(configPath, examplePath);
-    }, /Unsupported schema version 99\. Maximum supported version is 2\./);
+    }, /Unsupported schema version 99\. Maximum supported version is 3\./);
 
     // Also test negative or non-integer schemaVersion
     fs.writeFileSync(configPath, JSON.stringify({ ...futureConfig, schemaVersion: -1 }, null, 2));

@@ -51,12 +51,22 @@ test('Reticle: Predefined flow definitions exist and conform to Reticle v2 schem
     'companion-deck-state.json',
     'config-import-export.json',
     'folder-navigation.json',
-    'onboarding-wizard.json'
+    'onboarding-wizard.json',
+    'carousel-navigation.json',
+    'operator-carousel-view.json',
+    'button-edit-modal.json',
+    'editor-topbar-layout.json'
   ];
 
-  for (const flowFileName of requiredFlows) {
+  // Enforce that every flow file in the project directory conforms to Reticle v2 schema
+  const allFlowFiles = fs.readdirSync(flowsDir).filter(f => f.endsWith('.json'));
+  for (const required of requiredFlows) {
+    assert.ok(allFlowFiles.includes(required), `Required Reticle flow ${required} must exist`);
+  }
+
+  for (const flowFileName of allFlowFiles) {
     const filePath = path.join(flowsDir, flowFileName);
-    assert.ok(fs.existsSync(filePath), `Required Reticle flow ${flowFileName} must exist`);
+    assert.ok(fs.existsSync(filePath), `Reticle flow ${flowFileName} must exist`);
 
     const flow = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     assert.equal(flow.version, 2, `${flowFileName}: must be schema version 2`);
@@ -72,6 +82,16 @@ test('Reticle: Predefined flow definitions exist and conform to Reticle v2 schem
       assert.equal(step.tool, 'reticle_act', `${flowFileName} step ${i}: must use tool 'reticle_act'`);
       assert.ok(step.anchor, `${flowFileName} step ${i}: must have an anchor`);
       assert.ok(step.anchor.kind, `${flowFileName} step ${i}: anchor must have kind`);
+      if (step.anchor.kind === 'testid') {
+        assert.ok(typeof step.anchor.value === 'string' && step.anchor.value.length > 0, `${flowFileName} step ${i}: testid anchor must have value`);
+      }
+      assert.notEqual(step.page, '/studio', `${flowFileName} step ${i}: must not target removed /studio route`);
+      if (step.anchor.kind === 'role' && typeof step.anchor.name === 'string') {
+        assert.ok(!/^M[12]\s/.test(step.anchor.name), `${flowFileName} step ${i}: use testid instead of data-bound name '${step.anchor.name}'`);
+      }
+      if (step.expect && step.expect.kind === 'text' && typeof step.expect.contains === 'string') {
+        assert.ok(!/\b(PAGE|STEP|TERMINAL)\s+\d/.test(step.expect.contains), `${flowFileName} step ${i}: avoid data-bound text expectation '${step.expect.contains}'`);
+      }
       assert.ok(typeof step.action === 'string', `${flowFileName} step ${i}: action must be a string`);
       assert.ok(step.expect, `${flowFileName} step ${i}: must define expectation`);
     }
@@ -93,10 +113,13 @@ test('Reticle: Verification layer assets and offline bundle integrity', () => {
   assert.ok(bundleContent.length > 10000, 'public/reticle.js must be a populated bundle');
   assert.ok(bundleContent.includes('ReticleSdk') || bundleContent.includes('reticle'), 'bundle must contain Reticle SDK');
 
-  // 3. public/index.html includes Reticle module and segregation controls
+  // 3. public/index.html includes Reticle module before app.js and segregation controls
   const htmlPath = path.join(rootDir, 'public', 'index.html');
   const html = fs.readFileSync(htmlPath, 'utf8');
   assert.ok(html.includes('reticle.js') || html.includes('reticle'), 'index.html must load Reticle');
+  assert.ok(html.indexOf('/reticle.js') < html.indexOf('app.js'), 'index.html must load /reticle.js before app.js');
+  const appJs = fs.readFileSync(path.join(rootDir, 'public', 'app.js'), 'utf8');
+  assert.ok(appJs.includes('registerStore'), 'app.js must register a Reticle store');
   assert.ok(html.includes('arya-dock-4f274f15'), 'index.html must reference project id');
   assert.ok(html.includes('categoryLensStrip'), 'index.html must include category lens strip');
   assert.ok(html.includes('workspaceSettingsModal'), 'index.html must include workspace settings modal');
@@ -683,7 +706,7 @@ test('Reticle Predefined Flow Replay: Configuration Export & Import Lifecycle (c
       }).on('error', reject);
     });
     assert.equal(exportRes.statusCode, 200);
-    assert.equal(exportRes.data.schemaVersion, 2);
+    assert.equal(exportRes.data.schemaVersion, 3);
     assert.ok(Array.isArray(exportRes.data.workspaces));
 
     // Step 2: Mutate configuration by importing a custom deck

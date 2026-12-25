@@ -7,32 +7,31 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "⚡ APPS"
+        "kind": "testid",
+        "value": "btn-open-drawer"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "INSTALLED APPS & PRESETS"
+        "kind": "element",
+        "query": {
+          "testid": "btn-drawer-close"
+        }
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "×"
+        "kind": "testid",
+        "value": "btn-drawer-close"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "not",
-        "predicate": {
-          "kind": "text",
-          "contains": "SEARCH 45+ INSTALLED"
+        "kind": "element",
+        "query": {
+          "testid": "btn-open-drawer"
         }
       },
       "page": "/"

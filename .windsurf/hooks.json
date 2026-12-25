@@ -1,0 +1,24 @@
+{
+  "hooks": {
+    "pre_user_prompt": [
+      {
+        "command": "npx -y @reticlehq/server@4.3.0 hook prompt --agent windsurf"
+      }
+    ],
+    "post_run_command": [
+      {
+        "command": "npx -y @reticlehq/server@4.3.0 hook tool --agent windsurf"
+      }
+    ],
+    "post_write_code": [
+      {
+        "command": "npx -y @reticlehq/server@4.3.0 hook tool --agent windsurf"
+      }
+    ],
+    "post_cascade_response": [
+      {
+        "command": "npx -y @reticlehq/server@4.3.0 hook tool --agent windsurf"
+      }
+    ]
+  }
+}

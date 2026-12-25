@@ -32,6 +32,7 @@ const {
 const { getNetworkInterfaces } = require('./lib/network');
 const { createHttpHandler } = require('./lib/http');
 const { setupWebSocketServer, broadcastState, sendClientState, getClientWorkspace } = require('./lib/ws');
+const { createDataHub } = require('./lib/datahub');
 const platform = require('./platform');
 
 const PORT = !isNaN(parseInt(process.env.PORT, 10)) ? parseInt(process.env.PORT, 10) : 3333;
@@ -357,8 +358,15 @@ function createServer(options = {}) {
     }
   });
 
+  const dataHub = createDataHub({
+    intervalMs: options.metricsIntervalMs,
+    platformAdapter
+  });
+
   const wsContext = {
     credentials,
+    platform: platformAdapter,
+    dataHub,
     getConfig: () => appConfig,
     saveConfig,
     getActiveWorkspace,
@@ -374,7 +382,11 @@ function createServer(options = {}) {
     host: HOST,
     onImportConfig: handleImportConfig,
     onClientConnect: (count) => activeWatcher.handleClientConnected(),
-    onClientDisconnect: (count) => activeWatcher.handleClientDisconnected(count)
+    onClientDisconnect: (count, client) => {
+      if (client) dataHub.removeClient(client);
+      activeWatcher.handleClientDisconnected(count);
+    },
+    onClientView: (client, needs) => dataHub.setClientView(client, needs)
   };
 
   wsManager = setupWebSocketServer(server, wsContext);
@@ -390,6 +402,7 @@ function createServer(options = {}) {
     getActiveProfile,
     platform: platformAdapter,
     activeWatcher,
+    dataHub,
     saveConfig,
     flushConfig: flushConfigSync,
     hasPendingSave: () => hasPendingSave,
@@ -400,6 +413,7 @@ function createServer(options = {}) {
         process.removeListener('beforeExit', onBeforeExit);
       }
       activeWatcher.stop();
+      dataHub.close();
       flushConfigSync();
       wsManager.close();
       wsManager.wss.close(() => {

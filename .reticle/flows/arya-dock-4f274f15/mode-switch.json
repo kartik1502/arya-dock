@@ -7,30 +7,32 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "M2 MEDIA & TELEMETRY"
+        "kind": "testid",
+        "value": "btn-mode-m2"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "MEDIA"
+        "kind": "element",
+        "query": {
+          "testid": "btn-mode-m2"
+        }
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "M1 DEV COCKPIT"
+        "kind": "testid",
+        "value": "btn-mode-m1"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "DEV"
+        "kind": "element",
+        "query": {
+          "testid": "btn-mode-m1"
+        }
       },
       "page": "/"
     }

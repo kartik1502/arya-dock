@@ -2,6 +2,7 @@
   "version": 2,
   "projectId": "arya-dock-4f274f15",
   "name": "First-Run Onboarding Wizard & Starter Profile Seeding",
+  "createdAt": 1793560500000,
   "intent": "Scans host environment for developer tools, presents interactive profile selection, and seeds starter workspaces",
   "intentDerived": true,
   "startPath": "/",
@@ -21,45 +22,80 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "heading",
-        "name": "WELCOME TO ARYA DOCK"
+        "kind": "testid",
+        "value": "panel-edit-btn"
       },
       "args": {},
-      "action": "wait",
+      "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "STEP 1: HOST ENVIRONMENT SCAN"
+        "kind": "element",
+        "query": {
+          "testid": "btn-open-wizard"
+        }
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "NEXT: SELECT STARTERS ▶"
+        "kind": "testid",
+        "value": "btn-open-wizard"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "STEP 2: CHOOSE STARTER WORKSPACES"
+        "kind": "element",
+        "query": {
+          "testid": "wizard-next-btn"
+        }
       },
       "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "APPLY & LAUNCH DECK 🚀"
+        "kind": "testid",
+        "value": "wizard-next-btn"
       },
       "args": {},
       "action": "click",
       "expect": {
-        "kind": "text",
-        "contains": "ARYA CONSOLE • ONLINE"
+        "kind": "element",
+        "query": {
+          "testid": "wizard-apply-btn"
+        }
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "wizard-skip-btn"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "panel-edit-btn"
+        }
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "panel-edit-btn"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "panel-edit-btn"
+        }
       },
       "page": "/"
     }

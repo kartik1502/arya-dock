@@ -11,6 +11,7 @@ The `platform/` directory provides a modular operating system abstraction layer 
 | [`index.js`](file:///home/karthikulkarni/Documents/arya-dock/platform/index.js) | Dispatcher / Registry | All | Active platform detection, adapter resolution, and degraded adapter factory |
 | [`linux.js`](file:///home/karthikulkarni/Documents/arya-dock/platform/linux.js) | `linux` | Linux (systemd, GNOME, Wayland, X11) | Fully supported (shell, terminal emulator auto-detection, PipeWire/WirePlumber/PulseAudio, FreeDesktop `.desktop` scanning) |
 | [`darwin.js`](file:///home/karthikulkarni/Documents/arya-dock/platform/darwin.js) | `darwin` | macOS | Supported (default Zsh, `Terminal.app`, `open`, `/Applications` scanning) |
+| [`windows.js`](windows.js) | `win32` / `windows` | Windows 10/11 | Supported (PowerShell/cmd, Windows Terminal `wt.exe`, `WScript.Shell` media keys, `rundll32.exe` URL opener, Start Menu `.lnk` scanning, Win32 foreground window tracking) |
 | [`fake.js`](file:///home/karthikulkarni/Documents/arya-dock/platform/fake.js) | `fake` | Automated Test Harness | Test adapter recording function calls and returning configurable mock responses |
 
 ---

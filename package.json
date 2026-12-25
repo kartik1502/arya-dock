@@ -47,6 +47,6 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
-    "@reticlehq/browser": "^3.9.0"
+    "@reticlehq/browser": "4.3.0"
   }
 }
