@@ -243,3 +243,52 @@ test('Platform: no file outside platform/ references restricted platform-specifi
 
   assert.deepEqual(violations, [], `Expected zero platform violations outside platform/, found:\n${violations.join('\n')}`);
 });
+
+test('Platform: windows & linux adapter commands, options, and collectors', async () => {
+  const win32 = platform.getPlatform('win32');
+  const linux = platform.getPlatform('linux');
+  const darwin = platform.getPlatform('darwin');
+
+  for (const action of ['play_pause', 'next', 'prev', 'vol_up', 'vol_down', 'mute']) {
+    assert.ok(win32.getMediaCommand(action));
+    assert.ok(linux.getMediaCommand(action));
+    const dCmd = darwin.getMediaCommand(action);
+    assert.ok(dCmd === null || typeof dCmd === 'object');
+  }
+  for (const volAction of ['vol_up', 'vol_down', 'mute']) {
+    assert.ok(linux.getMediaFallbackCommand(volAction));
+  }
+  assert.equal(win32.getMediaCommand('unknown_action'), null);
+  assert.equal(linux.getMediaCommand('unknown_action'), null);
+  assert.equal(linux.getMediaFallbackCommand('unknown_action'), null);
+  assert.equal(darwin.getMediaCommand('unknown_action'), null);
+
+  assert.ok(win32.getDefaultTerminal().path);
+  assert.ok(win32.getDefaultShell());
+  assert.ok(linux.getDefaultTerminal().path);
+  assert.ok(linux.getDefaultShell());
+
+  // Windows command translations
+  assert.equal(win32.translateCommand('systemctl status nginx'), 'systemctl status nginx');
+  assert.equal(typeof win32.translateCommand('free -h'), 'string');
+  assert.equal(typeof win32.translateCommand('df -h'), 'string');
+  assert.equal(typeof win32.translateCommand('htop || top'), 'string');
+  assert.equal(win32.translateCommand('pkill -f foo'), 'pkill -f foo');
+
+  // Collectors & active window probes return structured data or null without throwing
+  const winMetrics = await win32.collectMetrics();
+  assert.ok(winMetrics && typeof winMetrics === 'object');
+  const winProcs = await win32.getProcesses();
+  assert.ok(Array.isArray(winProcs));
+  const winMedia = typeof win32.getMedia === 'function' ? await win32.getMedia() : null;
+  assert.ok(winMedia === null || typeof winMedia === 'object');
+  const winActive = await win32.getActiveWindow();
+  assert.ok(winActive === null || typeof winActive.appId === 'string');
+
+  const linuxMetrics = await linux.collectMetrics();
+  assert.ok(linuxMetrics && typeof linuxMetrics === 'object');
+  const linuxProcs = await linux.getProcesses();
+  assert.ok(Array.isArray(linuxProcs));
+  const linuxMedia = typeof linux.getMedia === 'function' ? await linux.getMedia() : null;
+  assert.ok(linuxMedia === null || typeof linuxMedia === 'object');
+});

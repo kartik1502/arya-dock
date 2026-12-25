@@ -272,6 +272,17 @@ test('Public widgets & runtime: register, mount all 17 widgets, handleData, inte
     const pressedButtons = [];
     const container = env.sandbox.document.createElement('div');
 
+    // Exercise resolveAppearance and computePlacement helpers directly
+    const resolvedApp = A.runtime.resolveAppearance(
+      { accent: '#111111', radius: 10 },
+      { background: '#222222', tileOpacity: 0.8 },
+      { accent: '#333333' }
+    );
+    assert.equal(resolvedApp.accent, '#333333');
+    assert.equal(resolvedApp.radius, 10);
+    assert.ok(A.runtime.computePlacement({ cols: 6, rows: 4 }, { x: 0, y: 0, w: 2, h: 1 }));
+    assert.equal(A.runtime.computePlacement(null, { x: 0, y: 0, w: 1, h: 1 }).w, 2);
+
     const page = {
       id: 'test-canvas',
       name: 'Test Canvas',
