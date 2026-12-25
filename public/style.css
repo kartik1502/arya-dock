@@ -3053,13 +3053,19 @@ body.is-editor .m-mode-selector-wrap {
 }
 
 body.is-editor .m-mode-btn {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
   padding: 4px 10px;
   min-height: 28px;
   border-radius: 999px;
 }
 
 body.is-editor .m-mode-sub {
-  display: none;
+  display: inline;
+  font-size: 10px;
+  opacity: 0.82;
 }
 
 body.is-editor .m-add-ws-btn .m-mode-sub {

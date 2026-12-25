@@ -319,3 +319,33 @@ test('Terminal: getDefaultShell and getDefaultTerminal return valid paths', () =
   assert.ok(term && typeof term === 'object');
   assert.ok(term.name && term.path);
 });
+
+
+test('Terminal: PowerShell quotes -D property flags containing dots', () => {
+  const btn = {
+    id: 10,
+    label: 'TEST IMAGE BUILD',
+    actionType: 'shell',
+    terminalMode: 'tab',
+    command: './gradlew :fineract-provider:jibDockerBuild -Djib.to.image=fineract -x test -x cucumber'
+  };
+  const cmd = buildActionCommand(btn, {
+    shell: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    terminal: { name: 'wt', path: 'wt.exe' },
+    ignoreDirExists: true
+  });
+  const commandIdx = cmd.args.indexOf('-Command');
+  assert.ok(commandIdx !== -1);
+  assert.ok(cmd.args[commandIdx + 1].includes("'-Djib.to.image=fineract'"));
+
+  const alreadyQuoted = buildActionCommand({
+    ...btn,
+    command: './gradlew :fineract-provider:jibDockerBuild "-Djib.to.image=fineract"'
+  }, {
+    shell: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    terminal: { name: 'wt', path: 'wt.exe' },
+    ignoreDirExists: true
+  });
+  const qIdx = alreadyQuoted.args.indexOf('-Command');
+  assert.ok(alreadyQuoted.args[qIdx + 1].includes('"-Djib.to.image=fineract"'));
+});
