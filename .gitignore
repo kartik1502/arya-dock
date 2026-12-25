@@ -11,3 +11,4 @@ public/reticle.local.js
 !.reticle/.gitignore
 !.reticle/flows/
 !.reticle/flows/**
+coverage/
