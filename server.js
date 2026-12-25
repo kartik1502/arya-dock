@@ -35,7 +35,8 @@ const { setupWebSocketServer, broadcastState, sendClientState, getClientWorkspac
 const { createDataHub } = require('./lib/datahub');
 const platform = require('./platform');
 
-const PORT = !isNaN(parseInt(process.env.PORT, 10)) ? parseInt(process.env.PORT, 10) : 3333;
+const parsedPort = Number.parseInt(process.env.PORT, 10);
+const PORT = Number.isNaN(parsedPort) ? 3333 : parsedPort;
 const HOST = process.env.HOST || '0.0.0.0';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
@@ -462,7 +463,7 @@ if (require.main === module) {
     console.log('\n========================================================');
     console.log('         🚀 ARYA DOCK — VIRTUAL KEYPAD CONSOLE          ');
     console.log('========================================================\n');
-    console.log(`  🖥️  PC Web App:            http://localhost:${PORT}/?token=${pairingToken}`);
+    console.log(`  🖥️  PC Web App:            http://localhost:${PORT}/`);
 
     const defaultShell = getDefaultShell();
     const defaultTerminal = getDefaultTerminal();
@@ -475,8 +476,8 @@ if (require.main === module) {
     });
 
     console.log('\n--- SECURITY & ROLES ---');
-    console.log(`• Pairing Token:   ${pairingToken}`);
-    console.log(`• Editor Key:      ${editorKey}`);
+    console.log(`• Pairing Token:   [stored in ${authPath}]`);
+    console.log(`• Editor Key:      [stored in ${authPath}]`);
     console.log('• Role Privileges: Localhost sessions have editor privileges. Remote sessions connect as operators.');
     console.log('                   To unlock editing remotely, use the in-app unlock modal or pass the X-Editor-Key header.');
 

@@ -16,11 +16,15 @@ let wakeLock = null;
 // Security & Role State
 const urlParams = new URLSearchParams(window.location.search);
 let forceOperatorMode = urlParams.get('mode') === 'operator';
-let pairingToken = urlParams.get('token') || localStorage.getItem('arya_pairing_token') || '';
+const rawUrlToken = urlParams.get('token');
+const sanitizedUrlToken = rawUrlToken && /^[a-zA-Z0-9._-]{1,128}$/.test(rawUrlToken.trim())
+  ? rawUrlToken.trim()
+  : '';
+let pairingToken = sanitizedUrlToken || localStorage.getItem('arya_pairing_token') || '';
 let editorKey = localStorage.getItem('arya_editor_key') || '';
 
-if (urlParams.get('token')) {
-  localStorage.setItem('arya_pairing_token', urlParams.get('token'));
+if (sanitizedUrlToken) {
+  localStorage.setItem('arya_pairing_token', sanitizedUrlToken);
 }
 
 // Scrub sensitive token and editKey from URL bar and browser history
@@ -413,7 +417,7 @@ function formatPresetCategory(cat) {
 
 // Fetch Installed Applications from Server (Issue #4, E4-2)
 async function loadInstalledApplications() {
-  loadPresetsCatalog();
+  void loadPresetsCatalog();
   try {
     const url = pairingToken ? `/api/apps?token=${encodeURIComponent(pairingToken)}` : '/api/apps';
     const headers = {};
@@ -823,7 +827,7 @@ if (connectionStatus) {
       if (enteredToken) {
         pairingToken = enteredToken.trim();
         localStorage.setItem('arya_pairing_token', pairingToken);
-        loadInstalledApplications();
+        void loadInstalledApplications();
         connectWebSocket();
       }
       return;
@@ -1248,8 +1252,8 @@ function handleServerMessage(data) {
         canEdit = forceOperatorMode ? false : Boolean(data.canEdit);
         updateEditorUI();
         if (canEdit) {
-          loadSuggestedDirectories();
-          loadInstalledApplications();
+          void loadSuggestedDirectories();
+          void loadInstalledApplications();
         }
       }
 
@@ -1374,11 +1378,11 @@ function handleServerMessage(data) {
           wizardOperatorNotice.classList.add('hidden');
         }
         if (onboardingWizardModal && !onboardingWizardModal.classList.contains('hidden') && currentWizardStep === 1) {
-          fetchHostEcosystem();
+          void fetchHostEcosystem();
         }
-        loadSuggestedDirectories();
-        loadInstalledApplications();
-        loadPresetsCatalog();
+        void loadSuggestedDirectories();
+        void loadInstalledApplications();
+        void loadPresetsCatalog();
       }
       updateConnectionUI('connected');
       break;
@@ -2750,7 +2754,7 @@ function setWizardStep(step) {
     if (btnWizardApply) btnWizardApply.classList.add('hidden');
     if (btnWizardSkip) btnWizardSkip.classList.remove('hidden');
 
-    fetchHostEcosystem();
+    void fetchHostEcosystem();
   } else if (step === 2) {
     if (wizardStepDetect) wizardStepDetect.classList.add('hidden');
     if (wizardStepWorkspaces) wizardStepWorkspaces.classList.remove('hidden');
@@ -3032,7 +3036,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
-loadInstalledApplications();
-loadPresetsCatalog();
+void loadInstalledApplications();
+void loadPresetsCatalog();
 updateEditorUI();
 connectWebSocket();

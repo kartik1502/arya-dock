@@ -239,7 +239,7 @@ function getActiveWindowX11() {
     execFile(xpropBin, ['-root', '32x', '\t$0', '_NET_ACTIVE_WINDOW'], { timeout: 400 }, (err, stdout) => {
       if (err || !stdout) return resolve(null);
       const winMatch = stdout.match(/_NET_ACTIVE_WINDOW\s+0x([0-9a-fA-F]+)/);
-      if (!winMatch || parseInt(winMatch[1], 16) === 0) {
+      if (!winMatch || Number.parseInt(winMatch[1], 16) === 0) {
         return resolve(null);
       }
       const winId = '0x' + winMatch[1];
@@ -300,7 +300,7 @@ function createActiveWindowStream(onChange, onError) {
 
         for (const line of lines) {
           const match = line.match(/_NET_ACTIVE_WINDOW(?:\(WINDOW\))?\s*[:=]\s*(?:window id #\s*)?0x([0-9a-fA-F]+)/i);
-          if (match && parseInt(match[1], 16) !== 0) {
+          if (match && Number.parseInt(match[1], 16) !== 0) {
             const winId = '0x' + match[1];
             if (!/^0x[0-9a-fA-F]+$/.test(winId)) continue;
 
@@ -374,7 +374,7 @@ function createActiveWindowStream(onChange, onError) {
     }
   };
 
-  poll();
+  void poll();
 
   return {
     stop() {

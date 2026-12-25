@@ -36,7 +36,8 @@ function findInPath(binName) {
   // Fallback to where.exe to detect Windows App Execution Aliases (e.g. WindowsApps\wt.exe)
   // where fs.existsSync/fs.statSync return false or EACCES in Node.js.
   try {
-    const out = execFileSync('where.exe', [binName], {
+    const whereBin = path.join(getSystemRoot(), 'System32', 'where.exe');
+    const out = execFileSync(whereBin, [binName], {
       encoding: 'utf8',
       timeout: 1500,
       windowsHide: true,

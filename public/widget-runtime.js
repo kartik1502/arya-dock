@@ -440,7 +440,7 @@
 
   function requestView(send, pageKind, needs) {
     if (typeof send !== 'function') return;
-    const normalized = Array.from(new Set(Array.isArray(needs) ? needs : [])).sort();
+    const normalized = Array.from(new Set(Array.isArray(needs) ? needs : [])).sort((a, b) => String(a).localeCompare(String(b)));
     const signature = `${pageKind || 'canvas'}|${normalized.join(',')}`;
     if (signature === lastViewSignature) return;
     lastViewSignature = signature;
