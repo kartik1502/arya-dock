@@ -17,14 +17,15 @@ let wakeLock = null;
 const urlParams = new URLSearchParams(window.location.search);
 let forceOperatorMode = urlParams.get('mode') === 'operator';
 const rawUrlToken = urlParams.get('token');
-const sanitizedUrlToken = rawUrlToken && /^[a-zA-Z0-9._-]{1,128}$/.test(rawUrlToken.trim())
-  ? rawUrlToken.trim()
+const cleanUrlToken = typeof rawUrlToken === 'string'
+  ? rawUrlToken.trim().replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 128)
   : '';
-let pairingToken = sanitizedUrlToken || localStorage.getItem('arya_pairing_token') || '';
+const isValidUrlToken = Boolean(cleanUrlToken) && cleanUrlToken === rawUrlToken.trim();
+let pairingToken = (isValidUrlToken ? cleanUrlToken : '') || localStorage.getItem('arya_pairing_token') || '';
 let editorKey = localStorage.getItem('arya_editor_key') || '';
 
-if (sanitizedUrlToken) {
-  localStorage.setItem('arya_pairing_token', sanitizedUrlToken);
+if (isValidUrlToken) {
+  localStorage.setItem('arya_pairing_token', cleanUrlToken);
 }
 
 // Scrub sensitive token and editKey from URL bar and browser history
