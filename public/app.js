@@ -16,15 +16,24 @@ let wakeLock = null;
 // Security & Role State
 const urlParams = new URLSearchParams(window.location.search);
 let forceOperatorMode = urlParams.get('mode') === 'operator';
-const rawUrlToken = urlParams.get('token');
-const cleanUrlToken = typeof rawUrlToken === 'string'
-  ? rawUrlToken.trim().replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 128)
-  : '';
-const isValidUrlToken = Boolean(cleanUrlToken) && cleanUrlToken === rawUrlToken.trim();
-let pairingToken = (isValidUrlToken ? cleanUrlToken : '') || localStorage.getItem('arya_pairing_token') || '';
+const TOKEN_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-';
+function sanitizeToken(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim().slice(0, 128);
+  let out = '';
+  for (let i = 0; i < trimmed.length; i++) {
+    const idx = TOKEN_CHARS.indexOf(trimmed[i]);
+    if (idx === -1) return '';
+    out += TOKEN_CHARS[idx];
+  }
+  return out;
+}
+
+const cleanUrlToken = sanitizeToken(urlParams.get('token'));
+let pairingToken = cleanUrlToken || localStorage.getItem('arya_pairing_token') || '';
 let editorKey = localStorage.getItem('arya_editor_key') || '';
 
-if (isValidUrlToken) {
+if (cleanUrlToken) {
   localStorage.setItem('arya_pairing_token', cleanUrlToken);
 }
 

@@ -68,9 +68,32 @@
     return Array.from(out);
   }
 
+  function mountListContainer(root, opts, defaults) {
+    root.classList.add(defaults.rootClass);
+    const titleEl = document.createElement('div');
+    titleEl.className = 'w-widget-title';
+    titleEl.textContent = (opts && opts.title) || defaults.title;
+
+    const listEl = document.createElement('div');
+    listEl.className = defaults.listClass;
+
+    root.appendChild(titleEl);
+    root.appendChild(listEl);
+    return { titleEl, listEl };
+  }
+
+  function showListMessage(listEl, text) {
+    const msg = document.createElement('div');
+    msg.className = 'w-muted';
+    msg.textContent = text;
+    listEl.appendChild(msg);
+  }
+
   registry.register = register;
   registry.get = get;
   registry.has = has;
   registry.list = list;
   registry.needs = needs;
+  registry.mountListContainer = mountListContainer;
+  registry.showListMessage = showListMessage;
 })(window);

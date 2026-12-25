@@ -41,25 +41,16 @@
     needs: ['metrics'],
     mount(root, ctx) {
       const opts = ctx.options || {};
-      root.classList.add('w-meters');
-
-      const titleEl = document.createElement('div');
-      titleEl.className = 'w-widget-title';
-      titleEl.textContent = opts.title || 'Memory & disks';
-
-      const listEl = document.createElement('div');
-      listEl.className = 'w-meters-list';
-
-      root.appendChild(titleEl);
-      root.appendChild(listEl);
+      const { listEl } = A.widgets.mountListContainer(root, opts, {
+        rootClass: 'w-meters',
+        listClass: 'w-meters-list',
+        title: 'Memory & disks'
+      });
 
       function apply(data) {
         listEl.textContent = '';
         if (!data || typeof data !== 'object') {
-          const empty = document.createElement('div');
-          empty.className = 'w-muted';
-          empty.textContent = 'Waiting for host metrics…';
-          listEl.appendChild(empty);
+          A.widgets.showListMessage(listEl, 'Waiting for host metrics…');
           return;
         }
         const mem = data.memory && typeof data.memory === 'object' ? data.memory : null;

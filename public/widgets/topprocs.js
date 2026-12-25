@@ -10,32 +10,20 @@
       const opts = ctx.options || {};
       const sortBy = opts.sort === 'mem' ? 'mem' : 'cpu';
       const limit = Math.max(1, Math.min(15, Number(opts.limit) || 5));
-      root.classList.add('w-topprocs');
-
-      const titleEl = document.createElement('div');
-      titleEl.className = 'w-widget-title';
-      titleEl.textContent = opts.title || 'Top processes';
-
-      const listEl = document.createElement('div');
-      listEl.className = 'w-procs-list';
-
-      root.appendChild(titleEl);
-      root.appendChild(listEl);
+      const { listEl } = A.widgets.mountListContainer(root, opts, {
+        rootClass: 'w-topprocs',
+        listClass: 'w-procs-list',
+        title: 'Top processes'
+      });
 
       function apply(data) {
         listEl.textContent = '';
         if (!data || typeof data !== 'object') {
-          const empty = document.createElement('div');
-          empty.className = 'w-muted';
-          empty.textContent = 'Waiting for process list…';
-          listEl.appendChild(empty);
+          A.widgets.showListMessage(listEl, 'Waiting for process list…');
           return;
         }
         if (data.available === false) {
-          const unavail = document.createElement('div');
-          unavail.className = 'w-muted';
-          unavail.textContent = data.reason || 'Unavailable on this host';
-          listEl.appendChild(unavail);
+          A.widgets.showListMessage(listEl, data.reason || 'Unavailable on this host');
           return;
         }
         const items = Array.isArray(data.list) ? data.list.slice() : [];
