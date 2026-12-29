@@ -67,6 +67,10 @@ If a server IS listening and still nothing connects, the cause is the SDK not lo
 📄 **The rest is in [RETICLE.md](./RETICLE.md): what to do when the tools are missing, when a result carries `version_skew` or `update_available`, when `reticle_look { action: "state" }` comes back empty, and how to write a feedback report that can be acted on. Read it when you hit one of those, not before.**
 <!-- reticle:end -->
 
+## Git Push Safety
+
+- **Never** run `git push` until the user explicitly approves pushing.
+
 ## CI & SonarCloud Gate
 
-- After committing and pushing changes to `main`, verify that GitHub Actions (`CI`, `Security Scan`, and `SonarQube Cloud`) pass and that SonarCloud (`kartik1502_arya-dock`) stays green (0 bugs, 0 vulnerabilities, 0 code smells, 0 security hotspots, coverage > 80%, and duplicated lines density < 3%).
+- After committing and pushing changes to `main` (once approved by the user), verify that GitHub Actions (`CI`, `Security Scan`, and `SonarQube Cloud`) pass and that SonarCloud (`kartik1502_arya-dock`) stays green (0 bugs, 0 vulnerabilities, 0 code smells, 0 security hotspots, coverage > 80%, and duplicated lines density < 3%).

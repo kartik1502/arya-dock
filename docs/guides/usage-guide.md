@@ -61,3 +61,9 @@ Arya Dock operates as a shared physical workstation deck. All connected client d
 - Decreasing the grid count or removing a configured tile requires user confirmation if the target button contains a configured command, URL, or custom label.
 - Empty placeholder keys (`KEY n` with no assigned action) are removed cleanly without confirmation prompts.
 - On the backend, `SET_BUTTONS_COUNT` protects configured buttons from accidental truncation unless explicitly confirmed with `force: true`.
+
+---
+
+## 6. Agent Approvals & Operator Panel
+- Both **Operator** (`🛡️ AGENTS` pill in the top-right corner bar) and **Editor** (`🛡️ AGENTS` button in the header) can open the **Agent Approvals** modal to inspect pending requests, connected agents, and recent resolution history.
+- For hook setup and CLI usage (`scripts/request-approval.js`), see the [AI Agent Approvals Guide](./agent-approvals.md).

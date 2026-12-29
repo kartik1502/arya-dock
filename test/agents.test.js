@@ -9,15 +9,28 @@ const { getAgentsStatus, configureAgentHook, readJsonObjectSafe } = require('../
 
 test('Agents connector: install, idempotency, preserve existing hooks, uninstall, and corrupt JSON guard', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'arya-agents-'));
+  const agyPath = path.join(tmpDir, '.gemini', 'config', 'hooks.json');
   const claudePath = path.join(tmpDir, '.claude', 'settings.json');
   const codexPath = path.join(tmpDir, '.codex', 'hooks.json');
 
   try {
     // Initial status (missing files -> not installed)
-    const initial = getAgentsStatus({ port: 3333, claudeSettingsPath: claudePath, codexHooksPath: codexPath });
+    const initial = getAgentsStatus({ port: 3333, antigravityHooksPath: agyPath, claudeSettingsPath: claudePath, codexHooksPath: codexPath });
+    assert.equal(initial.agents.find(a => a.id === 'antigravity').connected, false);
     assert.equal(initial.agents.find(a => a.id === 'claude').connected, false);
     assert.equal(initial.agents.find(a => a.id === 'codex').connected, false);
-    assert.equal(initial.agents.find(a => a.id === 'antigravity').connected, true);
+
+    // Enable & disable Antigravity hook while preserving existing top-level hooks
+    fs.mkdirSync(path.dirname(agyPath), { recursive: true });
+    fs.writeFileSync(agyPath, JSON.stringify({ 'custom-lint': { enabled: true } }));
+    const agyOn = configureAgentHook('antigravity', true, { port: 3333, antigravityHooksPath: agyPath, claudeSettingsPath: claudePath, codexHooksPath: codexPath });
+    assert.equal(agyOn.ok, true);
+    assert.equal(agyOn.connected, true);
+    const parsedAgy = JSON.parse(fs.readFileSync(agyPath, 'utf8'));
+    assert.equal(parsedAgy['custom-lint'].enabled, true);
+    assert.match(parsedAgy['arya-dock-approval'].PreToolUse[0].hooks[0].command, /--hook antigravity/);
+    configureAgentHook('antigravity', false, { port: 3333, antigravityHooksPath: agyPath, claudeSettingsPath: claudePath, codexHooksPath: codexPath });
+    assert.equal(getAgentsStatus({ antigravityHooksPath: agyPath, claudeSettingsPath: claudePath, codexHooksPath: codexPath }).agents.find(a => a.id === 'antigravity').connected, false);
 
     // Seed existing user settings & hook in Claude settings.json
     fs.mkdirSync(path.dirname(claudePath), { recursive: true });

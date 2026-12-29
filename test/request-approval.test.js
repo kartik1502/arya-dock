@@ -49,6 +49,20 @@ test('request-approval CLI: parseArgs, exitCodeForStatus, loadAuthCredentials, a
   assert.equal(hookPayload.command, 'npm test');
   assert.equal(hookPayload.options.length, 2);
 
+  const agyPayload = buildHookPayload('antigravity', JSON.stringify({
+    conversationId: 'conv-1',
+    cwd: 'E:\\arya-dock',
+    toolCall: {
+      name: 'run_command',
+      args: { CommandLine: 'git status', BypassSandbox: true }
+    }
+  }), opts);
+  assert.equal(agyPayload.agent, 'Antigravity');
+  assert.equal(agyPayload.risk, 'high');
+  assert.equal(agyPayload.session, 'conv-1');
+  assert.equal(agyPayload.command, 'git status');
+  assert.equal(agyPayload.options.length, 3);
+
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'arya-cli-auth-'));
   const tmpAuth = path.join(tmpDir, 'auth.json');
   fs.writeFileSync(tmpAuth, JSON.stringify({ pairingToken: 'p1', editorKey: 'e1' }));

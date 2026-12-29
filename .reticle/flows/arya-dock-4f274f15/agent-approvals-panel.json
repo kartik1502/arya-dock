@@ -1,0 +1,73 @@
+{
+  "version": 2,
+  "name": "agent-approvals-panel",
+  "projectId": "arya-dock-4f274f15",
+  "createdAt": 1798558000000,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "pb-operator-approvals"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "testid": "agent-approvals-modal"
+            },
+            "state": "visible"
+          },
+          {
+            "kind": "text",
+            "contains": "Antigravity"
+          }
+        ]
+      },
+      "page": "/?mode=operator"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "btn-approvals-close"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "not",
+        "predicate": {
+          "kind": "element",
+          "query": {
+            "testid": "agent-approvals-modal"
+          },
+          "state": "visible"
+        }
+      },
+      "page": "/?mode=operator"
+    }
+  ],
+  "startPath": "/?mode=operator",
+  "intent": "Operator can open the Agent Approvals modal, inspect connected agents including Antigravity, and close it cleanly",
+  "intentDerived": false,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "gemini",
+    "person": "kartikkulkarni1411@gmail.com"
+  }
+}

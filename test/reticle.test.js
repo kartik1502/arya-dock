@@ -55,7 +55,8 @@ test('Reticle: Predefined flow definitions exist and conform to Reticle v2 schem
     'carousel-navigation.json',
     'operator-carousel-view.json',
     'button-edit-modal.json',
-    'editor-topbar-layout.json'
+    'editor-topbar-layout.json',
+    'agent-approvals-panel.json'
   ];
 
   // Enforce that every flow file in the project directory conforms to Reticle v2 schema
@@ -916,6 +917,101 @@ test('Reticle Predefined Flow Replay: Onboarding Wizard (onboarding-wizard)', as
     const ackMsg = await nextMsg();
     assert.equal(ackMsg.type, 'STATE_UPDATE');
     assert.equal(ackMsg.onboardingCompleted, true);
+
+    ws.close();
+  } finally {
+    await new Promise(resolve => app.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Reticle Predefined Flow Replay: Agent Approvals Panel & Multi-Option Approval (agent-approvals-panel)', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'reticle-approvals-test-'));
+  const configPath = path.join(tmpDir, 'profiles.json');
+  const authPath = path.join(tmpDir, 'auth.json');
+
+  const app = createServer({
+    configPath,
+    authPath,
+    mockClientIp: '192.168.1.90',
+    platformAdapter: require('../platform').adapters.fake.createFakeAdapter({ initialApp: 'code' })
+  });
+  const server = app.server;
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const token = app.credentials.pairingToken;
+  const editorKey = app.credentials.editorKey;
+
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${token}`, {
+    headers: { Origin: `http://127.0.0.1:${port}` }
+  });
+  const nextMsg = createMessageQueue(ws);
+  await new Promise(resolve => ws.on('open', resolve));
+
+  try {
+    const initMsg = await nextMsg();
+    assert.equal(initMsg.type, 'INIT');
+    assert.equal(initMsg.role, 'operator');
+    assert.ok(Array.isArray(initMsg.pendingApprovals));
+    assert.ok(Array.isArray(initMsg.approvalHistory));
+    assert.ok(initMsg.agentsStatus && Array.isArray(initMsg.agentsStatus.agents));
+    assert.ok(initMsg.agentsStatus.agents.some(a => a.id === 'antigravity'));
+
+    const postPromise = new Promise((resolve, reject) => {
+      const body = JSON.stringify({
+        agent: 'Antigravity',
+        kind: 'permission',
+        title: 'Antigravity: run_command',
+        command: 'npm test',
+        risk: 'medium',
+        options: [
+          { value: 'allow', label: 'Allow', style: 'primary' },
+          { value: 'ask', label: 'Ask on PC', style: 'secondary' },
+          { value: 'deny', label: 'Deny', style: 'danger' }
+        ],
+        timeoutMs: 5000
+      });
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port,
+        path: `/api/approvals?token=${encodeURIComponent(token)}`,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+          'X-Editor-Key': editorKey,
+          Connection: 'close'
+        }
+      }, (res) => {
+        let raw = '';
+        res.on('data', d => { raw += d; });
+        res.on('end', () => resolve({ status: res.statusCode, data: JSON.parse(raw) }));
+      });
+      req.on('error', reject);
+      req.write(body);
+      req.end();
+    });
+
+    const reqMsg = await nextMsg();
+    assert.equal(reqMsg.type, 'APPROVAL_REQUEST');
+    assert.equal(reqMsg.request.options.length, 3);
+
+    ws.send(JSON.stringify({
+      type: 'APPROVAL_DECISION',
+      id: reqMsg.request.id,
+      decision: 'answer',
+      value: 'allow'
+    }));
+
+    const resolvedMsg = await nextMsg();
+    assert.equal(resolvedMsg.type, 'APPROVAL_RESOLVED');
+    assert.equal(resolvedMsg.status, 'answered');
+    assert.equal(resolvedMsg.value, 'allow');
+
+    const hostRes = await postPromise;
+    assert.equal(hostRes.status, 200);
+    assert.equal(hostRes.data.status, 'answered');
+    assert.equal(hostRes.data.value, 'allow');
 
     ws.close();
   } finally {

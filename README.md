@@ -54,7 +54,9 @@ Whether you are writing code, monitoring cloud infrastructure, compiling microse
 - ⚡ **Ultra Low-Latency Execution:** USB tethering connection mode ensures near-zero latency input dispatch to your system.
 - 🔒 **Defense-in-Depth Security:** Cryptographically generated pairing tokens, constant-time authentication, and Origin verification protect your workstation.
 - 📐 **Dynamic Responsive Bezel:** Container-query-based adaptive layout scales dynamically from 1 to 24 keys without text truncation.
-- 🚀 **Native Linux Integration:** Direct execution in your preferred shell (Bash, Zsh) and terminal emulator (`ptyxis`, `gnome-terminal`, `konsole`, `alacritty`, `kitty`).
+- 🚀 **Native OS Integration:** Direct execution in your preferred shell and terminal emulator, plus native Windows `.lnk` and Linux `.desktop` application discovery.
+- 🛡️ **Remote AI Agent Approvals:** Emit AI coding agent permission prompts (Antigravity, Claude Code, Codex, or custom HTTP hooks) to your Operator phone/tablet with multi-option choices, high-risk 2-tap confirmation, live status history, and 1-click hook connectors.
+- 📊 **Canvas & Widget Dashboard:** Mix macro keypad pages with live host telemetry widgets (CPU, memory, disks, processes, media, clocks, and gauges).
 - 🎵 **Workstation & Media Controls:** Native hotkeys for volume adjustment, mute toggles, and media track playback.
 
 ---
@@ -193,8 +195,8 @@ Arya Dock provides layered defense-in-depth protection to safeguard the host wor
 - Token comparison uses constant-time string equality (`crypto.timingSafeEqual`) to prevent timing side-channel attacks.
 
 ### 2. Role Separation (Operator vs. Editor)
-- **Operator Role (Viewer / Trigger):** Default role assigned to remote connections (phones, tablets over Wi-Fi or USB tethering). Operators can trigger macro keys (`BUTTON_CLICK`), change deck pages (`PAGE_PREV`, `PAGE_NEXT`), and maintain heartbeats (`PING`/`PONG`). Operators **cannot** modify tile layouts, update shell commands, adjust tile counts, switch active profiles, browse workstation directories (`/api/directories`), or scan host applications and executable commands (`/api/apps`).
-- **Editor Role:** Full workstation configuration privilege. Editors can modify button actions (`UPDATE_BUTTON`), add/delete tiles, change profiles (`SET_PROFILE`), resize grid layouts (`SET_BUTTONS_COUNT`), browse suggested project directories (`/api/directories`), and scan installed host applications (`/api/apps`).
+- **Operator Role (Viewer / Trigger):** Default role assigned to remote connections (phones, tablets over Wi-Fi or USB tethering). Operators can trigger macro keys (`BUTTON_CLICK`), navigate workspaces/pages locally (`PAGE_PREV`, `PAGE_NEXT`, `SET_WORKSPACE`), view connected agent status (`GET /api/agents`), and resolve AI agent approval requests (`APPROVAL_DECISION`). Operators **cannot** modify tile layouts, emit fake host approvals (`POST /api/approvals`), configure local agent hooks (`POST /api/agents/configure`), browse workstation directories (`/api/directories`), or scan host applications (`/api/apps`).
+- **Editor Role:** Full workstation configuration privilege. Editors can modify button actions (`UPDATE_BUTTON`), manage workspaces/canvas widgets, emit/withdraw host approvals (`/api/approvals`, `/api/approvals/withdraw`), configure local AI agent hooks (`/api/agents/configure`), browse suggested project directories (`/api/directories`), and scan installed host applications (`/api/apps`).
 
 ### 3. Key Security Caveats & Operational Considerations
 - ⚠️ **Localhost as Editor:** Connections originating directly from localhost (`127.0.0.1`, `::1`, `localhost`) automatically receive **Editor** privileges without requiring an editor key.
@@ -215,6 +217,7 @@ For in-depth architecture, configuration, and customization guides, see the dedi
 * 🛠️ **[Configuration Architecture & Persistence Design](docs/architecture/config-design.md)**: Ownership model, XDG Base Directory layout, path precedence, first-boot legacy migration, debounced saves, and backup rotation with auto-recovery.
 * ⚙️ **[Configuration & Environment Reference](docs/guides/configuration.md)**: Complete reference of all environment variables (`HOST`, `PORT`, `CONFIG_PATH`, `AUTH_PATH`, `TERMINAL`, `ARYA_*`), CLI flags (`--rotate-credentials`, `--start`), and custom config paths.
 * 🎛️ **[Usage & Deck Customization Guide](docs/guides/usage-guide.md)**: Navigation modes (M1 Dev, M2 Media), dynamic tile count adjustments (`+`/`−`), drag & drop application catalog, terminal execution modes, multi-client synchronization, and data-loss protection.
+* 🛡️ **[AI Agent Approvals Guide](docs/guides/agent-approvals.md)**: Connecting Antigravity, Claude Code, Codex, and custom HTTP hooks to approve or deny host AI agent prompts remotely from the Operator UI.
 * 🎨 **[Motorsport Cockpit Design System](DESIGN.md)**: Design philosophy, pitch-black OLED canvas, container queries, and cockpit ergonomics.
 * 🔌 **[Protocol Specifications](docs/architecture/protocol-specs.md)**: WebSocket message types, JSON payloads, and network framing.
 * 🔭 **[Active Window Detection Spike](docs/research/active-window-spike.md)**: Investigation findings for desktop window focus tracking on GNOME Wayland and X11.
@@ -232,10 +235,10 @@ arya-dock/
 │   ├── guides/               # User operation manuals and configuration reference
 │   ├── designs/              # Feature RFCs and categorized review archives
 │   └── research/             # Technical spikes and prototypes
-├── lib/                      # Core backend services (auth, config, terminal, apps, ws, http)
-├── platform/                 # Modular OS abstraction layer (Linux, Darwin, Fake)
-├── public/                   # Frontend PWA (HTML, CSS, JS, manifest, Service Worker)
-├── scripts/                  # Utility scripts (lint.js)
+├── lib/                      # Core backend services (auth, config, approvals, agents, terminal, apps, ws, http)
+├── platform/                 # Modular OS abstraction layer (Linux, Windows, Darwin, Fake)
+├── public/                   # Frontend PWA (HTML, CSS, JS, widgets, manifest, Service Worker)
+├── scripts/                  # Utility scripts (lint.js, request-approval.js)
 ├── test/                     # Comprehensive test suites (unit, integration, platform, security)
 ├── server.js                 # Server entry point
 └── package.json              # Project manifest and scripts

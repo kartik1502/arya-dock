@@ -76,6 +76,33 @@ function buildHookPayload(hookAgent, rawInput, opts) {
   } catch (_) {
     input = {};
   }
+
+  if (hookAgent === 'antigravity') {
+    const toolCall = input.toolCall && typeof input.toolCall === 'object' ? input.toolCall : {};
+    const toolName = typeof toolCall.name === 'string' ? toolCall.name : 'run_command';
+    const args = toolCall.args && typeof toolCall.args === 'object' ? toolCall.args : {};
+    const cmd = typeof args.CommandLine === 'string'
+      ? args.CommandLine
+      : (typeof args.Path === 'string' ? args.Path : JSON.stringify(args).slice(0, 400));
+    const isHighRisk = Boolean(args.BypassSandbox);
+
+    return {
+      agent: 'Antigravity',
+      kind: 'permission',
+      title: `Antigravity: ${toolName}`,
+      command: cmd === '{}' ? '' : cmd,
+      description: typeof input.cwd === 'string' ? `Working dir: ${input.cwd}` : '',
+      session: typeof input.conversationId === 'string' ? input.conversationId : opts.session,
+      risk: isHighRisk ? 'high' : 'medium',
+      options: [
+        { value: 'allow', label: 'Allow', style: 'primary' },
+        { value: 'ask', label: 'Ask on PC', style: 'secondary' },
+        { value: 'deny', label: 'Deny', style: 'danger' }
+      ],
+      timeoutMs: opts.timeoutMs
+    };
+  }
+
   const agentName = hookAgent === 'codex' ? 'Codex' : 'Claude Code';
   const tool = typeof input.tool_name === 'string' ? input.tool_name : 'Tool';
   const toolInput = input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
@@ -166,9 +193,13 @@ async function main() {
       const raw = readStdinSync();
       let input = {};
       try { input = raw && raw.trim() ? JSON.parse(raw) : {}; } catch (_) {}
-      const session = typeof input.session_id === 'string' ? input.session_id : opts.session;
+      const session = typeof input.session_id === 'string'
+        ? input.session_id
+        : (typeof input.conversationId === 'string' ? input.conversationId : opts.session);
       if (session) {
-        const agent = opts.withdraw === 'codex' ? 'Codex' : 'Claude Code';
+        let agent = 'Claude Code';
+        if (opts.withdraw === 'codex') agent = 'Codex';
+        else if (opts.withdraw === 'antigravity') agent = 'Antigravity';
         await postJson('/api/approvals/withdraw', opts, { session, agent, reason: 'pc_answered' });
       }
       process.exit(0);
@@ -177,6 +208,20 @@ async function main() {
     if (opts.hook) {
       const payload = buildHookPayload(opts.hook, readStdinSync(), opts);
       const res = await postJson('/api/approvals', opts, payload);
+      if (opts.hook === 'antigravity') {
+        if (res.statusCode === 200 && res.data) {
+          if (res.data.status === 'approved' || res.data.value === 'allow') {
+            process.stdout.write(JSON.stringify({ decision: 'allow' }) + '\n');
+          } else if (res.data.status === 'denied' || res.data.value === 'deny') {
+            process.stdout.write(JSON.stringify({ decision: 'deny', reason: 'Denied from Arya Dock operator' }) + '\n');
+          } else {
+            process.stdout.write(JSON.stringify({ decision: 'ask' }) + '\n');
+          }
+        } else {
+          process.stdout.write(JSON.stringify({ decision: 'ask' }) + '\n');
+        }
+        process.exit(0);
+      }
       if (res.statusCode === 200 && res.data) {
         if (res.data.status === 'approved' || (res.data.status === 'answered' && res.data.value !== 'deny')) {
           process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } }) + '\n');

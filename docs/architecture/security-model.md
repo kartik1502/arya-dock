@@ -69,3 +69,11 @@ Arya Dock implements strict defense-in-depth boundaries to protect your workstat
 
 - Strict security headers: `default-src 'self'`, `connect-src 'self' ws: wss:`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer`.
 - Dynamic user-controlled strings and application metadata are rendered via safe DOM `textContent` APIs.
+
+---
+
+## 9. AI Agent Approval Trust Boundary
+
+- **Host Emission & Hook Mutation (`Editor` only):** `POST /api/approvals`, `POST /api/approvals/withdraw`, and `POST /api/agents/configure` require **Editor** privilege (`localhost` or `X-Editor-Key`), preventing remote `operator` devices from spoofing approval prompts or modifying local agent config files.
+- **Operator Resolution (`Operator` & `Editor`):** Authenticated clients (`GET /api/approvals`, `GET /api/agents`, WebSocket `INIT`, and `APPROVAL_DECISION`) can inspect sanitized agent status, pending prompts, and approval history, and submit single-winner `approve` / `deny` / `answer` decisions.
+- **Atomic Hook Configuration & Secret Hygiene:** Hook installers in `lib/agents.js` validate JSON with a prototype-pollution reviver, fail closed on corrupt configs, write atomically (`0o600`), and never embed pairing tokens or editor keys inside `~/.gemini/config/hooks.json`, `~/.claude/settings.json`, or `~/.codex/hooks.json`.
