@@ -889,7 +889,7 @@ test('HTTP: widget catalog/templates endpoints, security headers, v3 export/impo
     // Service worker cache manifest stays in sync with real files
     const publicDir = path.join(__dirname, '..', 'public');
     const swSource = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf8');
-    assert.match(swSource, /CACHE_NAME = 'arya-dock-v7'/);
+    assert.match(swSource, /CACHE_NAME = 'arya-dock-v8'/);
     const assetsMatch = swSource.match(/const ASSETS = \[([\s\S]*?)\];/);
     assert.ok(assetsMatch, 'sw.js must declare ASSETS');
     const assetPaths = Array.from(assetsMatch[1].matchAll(/'([^']+)'/g)).map(m => m[1]);
