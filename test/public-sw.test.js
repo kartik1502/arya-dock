@@ -31,7 +31,7 @@ test('Service Worker: install, activate, and fetch caching/fallback lifecycle', 
       };
     },
     async keys() {
-      return ['arya-dock-v6', 'arya-dock-v7'];
+      return ['arya-dock-v7', 'arya-dock-v8'];
     },
     async delete(key) {
       deletedCaches.push(key);
@@ -75,14 +75,14 @@ test('Service Worker: install, activate, and fetch caching/fallback lifecycle', 
   listeners.get('install')({ waitUntil(p) { installPromise = p; } });
   await installPromise;
   assert.equal(skippedWaiting, true);
-  assert.ok(cachedEntries.get('arya-dock-v7').has('/index.html'));
+  assert.ok(cachedEntries.get('arya-dock-v8').has('/index.html'));
 
   // 2. activate
   let activatePromise;
   listeners.get('activate')({ waitUntil(p) { activatePromise = p; } });
   await activatePromise;
   assert.equal(claimed, true);
-  assert.deepEqual(deletedCaches, ['arya-dock-v6']);
+  assert.deepEqual(deletedCaches, ['arya-dock-v7']);
 
   // 3. fetch: non-GET ignored
   let responded = null;
@@ -100,12 +100,12 @@ test('Service Worker: install, activate, and fetch caching/fallback lifecycle', 
   listeners.get('fetch')({ request: { method: 'GET', url: 'http://localhost/style.css' }, respondWith(r) { responded = r; } });
   const cssRes = await responded;
   assert.equal(cssRes.status, 200);
-  assert.ok(cachedEntries.get('arya-dock-v7').has('http://localhost/style.css'));
+  assert.ok(cachedEntries.get('arya-dock-v8').has('http://localhost/style.css'));
 
   // 6. fetch: token param does not cache
   listeners.get('fetch')({ request: { method: 'GET', url: 'http://localhost/?token=secret' }, respondWith(r) { responded = r; } });
   await responded;
-  assert.equal(cachedEntries.get('arya-dock-v7').has('http://localhost/?token=secret'), false);
+  assert.equal(cachedEntries.get('arya-dock-v8').has('http://localhost/?token=secret'), false);
 
   // 7. fetch: network failure falls back to cache or /index.html for navigate
   fetchImpl = async () => { throw new Error('offline'); };

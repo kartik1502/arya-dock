@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arya-dock-v7';
+const CACHE_NAME = 'arya-dock-v8';
 const ASSETS = [
   '/',
   '/index.html',
