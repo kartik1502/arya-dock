@@ -61,6 +61,7 @@ test('Terminal: buildActionCommand builds valid CLI arguments for all supported 
   assert.equal(psBgCmd.bin, psShell);
   assert.equal(psBgCmd.isBackground, true);
   assert.equal(psBgCmd.options.windowsHide, true);
+  assert.equal(psBgCmd.options.detached, false);
   assert.deepEqual(psBgCmd.args, ['-NoLogo', '-NoProfile', '-Command', 'Get-Process']);
 
   // Background mode execution (Windows cmd)
@@ -73,6 +74,7 @@ test('Terminal: buildActionCommand builds valid CLI arguments for all supported 
   }, { shell: cmdShell, ignoreDirExists: true });
   assert.equal(cmdBgCmd.bin, cmdShell);
   assert.equal(cmdBgCmd.options.windowsHide, true);
+  assert.equal(cmdBgCmd.options.detached, false);
   assert.deepEqual(cmdBgCmd.args, ['/C', 'dir']);
 
   // 2. Terminal Emulators: CLI flags verification
