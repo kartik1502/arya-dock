@@ -1299,7 +1299,7 @@ function renderApprovalOverlay() {
   }
 
   aiApprovalOverlay.classList.remove('hidden');
-  notifyReticlePanelStore();
+  notifyReticleStore();
 }
 
 function submitApprovalDecision(decision) {
