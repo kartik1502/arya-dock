@@ -1035,7 +1035,8 @@ function registerReticleStore() {
       pageIndex: (currentServerState && currentServerState.pageIndex) || 0,
       pageKind: (currentServerState && currentServerState.pageKind) || 'keypad',
       pageName: (currentServerState && currentServerState.pageName) || '',
-      buttonCount: Array.isArray(currentButtons) ? currentButtons.length : 0
+      buttonCount: Array.isArray(currentButtons) ? currentButtons.length : 0,
+      pendingApprovalsCount: pendingApprovals.length
     }), (listener) => {
       reticlePanelStoreListeners.add(listener);
       return () => reticlePanelStoreListeners.delete(listener);
@@ -1252,9 +1253,91 @@ function renderActivePage() {
   renderCanvasPage(state);
 }
 
+let pendingApprovals = [];
+const aiApprovalOverlay = document.getElementById('aiApprovalOverlay');
+const approvalAgentBadge = document.getElementById('approvalAgentBadge');
+const approvalRiskBadge = document.getElementById('approvalRiskBadge');
+const approvalQueueBadge = document.getElementById('approvalQueueBadge');
+const approvalTitle = document.getElementById('approvalTitle');
+const approvalDescription = document.getElementById('approvalDescription');
+const approvalCommand = document.getElementById('approvalCommand');
+const btnApprovalApprove = document.getElementById('btnApprovalApprove');
+const btnApprovalDeny = document.getElementById('btnApprovalDeny');
+
+function renderApprovalOverlay() {
+  if (!aiApprovalOverlay) return;
+  if (!Array.isArray(pendingApprovals) || pendingApprovals.length === 0) {
+    aiApprovalOverlay.classList.add('hidden');
+    notifyReticleStore();
+    return;
+  }
+
+  const current = pendingApprovals[0];
+  if (approvalAgentBadge) approvalAgentBadge.textContent = current.agent || 'AI Agent';
+  if (approvalRiskBadge) {
+    const risk = ['low', 'medium', 'high'].includes(current.risk) ? current.risk : 'medium';
+    approvalRiskBadge.textContent = risk.toUpperCase();
+    approvalRiskBadge.classList.remove('risk-low', 'risk-medium', 'risk-high');
+    approvalRiskBadge.classList.add(`risk-${risk}`);
+  }
+  if (approvalQueueBadge) {
+    if (pendingApprovals.length > 1) {
+      approvalQueueBadge.textContent = `+${pendingApprovals.length - 1} MORE`;
+      approvalQueueBadge.classList.remove('hidden');
+    } else {
+      approvalQueueBadge.classList.add('hidden');
+    }
+  }
+  if (approvalTitle) approvalTitle.textContent = current.title || 'Approval Required';
+  if (approvalDescription) {
+    approvalDescription.textContent = current.description || '';
+    approvalDescription.classList.toggle('hidden', !current.description);
+  }
+  if (approvalCommand) {
+    approvalCommand.textContent = current.command || '';
+    approvalCommand.classList.toggle('hidden', !current.command);
+  }
+
+  aiApprovalOverlay.classList.remove('hidden');
+  notifyReticlePanelStore();
+}
+
+function submitApprovalDecision(decision) {
+  if (!pendingApprovals.length) return;
+  const current = pendingApprovals[0];
+  triggerHaptic(20);
+  sendWsMessage({
+    type: 'APPROVAL_DECISION',
+    id: current.id,
+    decision
+  });
+  emitDeckSignal('approval.decision_sent', { id: current.id, decision });
+  pendingApprovals = pendingApprovals.filter(item => item.id !== current.id);
+  renderApprovalOverlay();
+}
+
+if (btnApprovalApprove) {
+  btnApprovalApprove.addEventListener('click', (e) => {
+    e.stopPropagation();
+    submitApprovalDecision('approve');
+  });
+}
+
+if (btnApprovalDeny) {
+  btnApprovalDeny.addEventListener('click', (e) => {
+    e.stopPropagation();
+    submitApprovalDecision('deny');
+  });
+}
+
 function handleServerMessage(data) {
   switch (data.type) {
     case 'INIT':
+      if (Array.isArray(data.pendingApprovals)) {
+        pendingApprovals = data.pendingApprovals.slice();
+        renderApprovalOverlay();
+      }
+      /* falls through */
     case 'STATE_UPDATE':
     case 'NAV_CHANGE': {
       if (data.role !== undefined) userRole = data.role;
@@ -1399,6 +1482,23 @@ function handleServerMessage(data) {
 
     case 'BUTTON_ACK':
       flashButtonAck(data.buttonId);
+      break;
+
+    case 'APPROVAL_REQUEST':
+      if (data.request && data.request.id && !pendingApprovals.some(item => item.id === data.request.id)) {
+        pendingApprovals.push(data.request);
+        renderApprovalOverlay();
+        triggerHaptic(25);
+        emitDeckSignal('approval.received', { id: data.request.id, agent: data.request.agent });
+      }
+      break;
+
+    case 'APPROVAL_RESOLVED':
+      if (data.id) {
+        pendingApprovals = pendingApprovals.filter(item => item.id !== data.id);
+        renderApprovalOverlay();
+        emitDeckSignal('approval.resolved', { id: data.id, status: data.status });
+      }
       break;
 
     case 'ERROR':

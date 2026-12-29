@@ -339,6 +339,39 @@ test('Client controller (public/app.js): initialization, WebSocket state sync, n
       ws.onmessage({
         data: JSON.stringify({ type: 'ERROR', message: 'Test error notice' })
       });
+
+      // AI agent approval overlay lifecycle
+      ws.onmessage({
+        data: JSON.stringify({
+          type: 'APPROVAL_REQUEST',
+          request: {
+            id: 'req-ui-1',
+            agent: 'Antigravity',
+            title: 'Deploy migration',
+            command: 'npx prisma migrate deploy',
+            description: 'Apply schema changes',
+            risk: 'high'
+          }
+        })
+      });
+      assert.equal(byId.get('aiApprovalOverlay').classList.contains('hidden'), false);
+      assert.equal(byId.get('approvalTitle').textContent, 'Deploy migration');
+      assert.equal(byId.get('approvalCommand').textContent, 'npx prisma migrate deploy');
+
+      byId.get('btnApprovalApprove').click();
+      assert.ok(sentMessages.some(m => m.type === 'APPROVAL_DECISION' && m.id === 'req-ui-1' && m.decision === 'approve'));
+      assert.equal(byId.get('aiApprovalOverlay').classList.contains('hidden'), true);
+
+      ws.onmessage({
+        data: JSON.stringify({
+          type: 'APPROVAL_REQUEST',
+          request: { id: 'req-ui-2', agent: 'Claude', title: 'Remove build dir', risk: 'low' }
+        })
+      });
+      ws.onmessage({
+        data: JSON.stringify({ type: 'APPROVAL_RESOLVED', id: 'req-ui-2', status: 'denied' })
+      });
+      assert.equal(byId.get('aiApprovalOverlay').classList.contains('hidden'), true);
     }
 
     // Exercise key UI button handlers

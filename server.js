@@ -31,8 +31,9 @@ const {
 
 const { getNetworkInterfaces } = require('./lib/network');
 const { createHttpHandler } = require('./lib/http');
-const { setupWebSocketServer, broadcastState, sendClientState, getClientWorkspace } = require('./lib/ws');
+const { setupWebSocketServer, broadcastState, broadcastApprovalEvent, sendClientState, getClientWorkspace } = require('./lib/ws');
 const { createDataHub } = require('./lib/datahub');
+const { createApprovalBroker } = require('./lib/approvals');
 const platform = require('./platform');
 
 const parsedPort = Number.parseInt(process.env.PORT, 10);
@@ -313,17 +314,31 @@ function createServer(options = {}) {
     }
   };
 
+  let wsManager = null;
+
+  const approvalBroker = createApprovalBroker({
+    onEmit: (request) => {
+      if (wsManager && wsManager.wss) {
+        broadcastApprovalEvent(wsManager.wss, 'APPROVAL_REQUEST', { request });
+      }
+    },
+    onResolve: (result) => {
+      if (wsManager && wsManager.wss) {
+        broadcastApprovalEvent(wsManager.wss, 'APPROVAL_RESOLVED', result);
+      }
+    }
+  });
+
   const httpHandler = createHttpHandler({
     credentials,
     getConfig: () => appConfig,
     publicDir,
     mockClientIp: options.mockClientIp,
-    onImportConfig: handleImportConfig
+    onImportConfig: handleImportConfig,
+    approvalBroker
   });
 
   const server = http.createServer(httpHandler);
-
-  let wsManager = null;
 
   const activeWatcher = new ActiveWindowWatcher(platformAdapter, (appId) => {
     if (appId) {
@@ -368,6 +383,7 @@ function createServer(options = {}) {
     credentials,
     platform: platformAdapter,
     dataHub,
+    approvalBroker,
     getConfig: () => appConfig,
     saveConfig,
     getActiveWorkspace,
@@ -415,6 +431,7 @@ function createServer(options = {}) {
       }
       activeWatcher.stop();
       dataHub.close();
+      approvalBroker.clear();
       flushConfigSync();
       wsManager.close();
       wsManager.wss.close(() => {

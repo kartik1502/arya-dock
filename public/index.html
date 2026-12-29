@@ -649,6 +649,29 @@
     </div>
   </div>
 
+  <!-- AI AGENT APPROVAL OVERLAY (Operator & Editor) -->
+  <div id="aiApprovalOverlay" class="m-modal-backdrop hidden m-approval-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="approvalTitle" data-testid="ai-approval-overlay">
+    <div class="m-modal-card m-approval-card">
+      <div class="m-modal-header m-approval-header">
+        <div class="m-modal-title-wrap">
+          <div class="m-tricolor-mini"><span></span><span></span><span></span></div>
+          <span id="approvalAgentBadge" class="m-approval-agent-badge" data-testid="approval-agent-badge">AI AGENT</span>
+          <span id="approvalRiskBadge" class="m-approval-risk-badge" data-testid="approval-risk-badge">MEDIUM</span>
+        </div>
+        <span id="approvalQueueBadge" class="m-approval-queue-badge hidden" data-testid="approval-queue-badge">+1</span>
+      </div>
+      <div class="m-modal-body m-approval-body">
+        <h3 id="approvalTitle" class="m-approval-title" data-testid="approval-title">Approval Required</h3>
+        <p id="approvalDescription" class="m-approval-description" data-testid="approval-description"></p>
+        <pre id="approvalCommand" class="m-approval-command hidden" data-testid="approval-command"></pre>
+      </div>
+      <div class="m-modal-footer m-approval-footer">
+        <button id="btnApprovalDeny" class="m-btn m-btn-danger m-approval-btn" type="button" data-testid="btn-approval-deny">DENY</button>
+        <button id="btnApprovalApprove" class="m-btn m-btn-primary m-approval-btn" type="button" data-testid="btn-approval-approve">APPROVE</button>
+      </div>
+    </div>
+  </div>
+
   <script src="widget-api.js"></script>
   <script src="widgets/clock.js"></script>
   <script src="widgets/label.js"></script>

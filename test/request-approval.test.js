@@ -1,0 +1,69 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const {
+  parseArgs,
+  loadAuthCredentials,
+  postApproval,
+  exitCodeForStatus
+} = require('../scripts/request-approval');
+
+test('request-approval CLI: parseArgs, exitCodeForStatus, loadAuthCredentials, and postApproval', async () => {
+  const opts = parseArgs([
+    '--url', 'http://127.0.0.1:4444',
+    '--token', 'tok123',
+    '--editor-key', 'ed123',
+    '--agent', 'Antigravity',
+    '--title', 'Run build',
+    '--command', 'npm run build',
+    '--description', 'Build bundle',
+    '--risk', 'high',
+    '--timeout', '5000'
+  ]);
+  assert.equal(opts.url, 'http://127.0.0.1:4444');
+  assert.equal(opts.token, 'tok123');
+  assert.equal(opts.editorKey, 'ed123');
+  assert.equal(opts.agent, 'Antigravity');
+  assert.equal(opts.risk, 'high');
+  assert.equal(opts.timeoutMs, 5000);
+
+  assert.equal(exitCodeForStatus('approved'), 0);
+  assert.equal(exitCodeForStatus('denied'), 2);
+  assert.equal(exitCodeForStatus('expired'), 3);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'arya-cli-auth-'));
+  const tmpAuth = path.join(tmpDir, 'auth.json');
+  fs.writeFileSync(tmpAuth, JSON.stringify({ pairingToken: 'p1', editorKey: 'e1' }));
+  assert.deepEqual(loadAuthCredentials(tmpAuth), { pairingToken: 'p1', editorKey: 'e1' });
+  assert.deepEqual(loadAuthCredentials(path.join(tmpDir, 'missing.json')), {});
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', c => { raw += c; });
+    req.on('end', () => {
+      const payload = JSON.parse(raw);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ id: 'a1', status: 'approved', title: payload.title }));
+    });
+  });
+
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  try {
+    const port = server.address().port;
+    const res = await postApproval({
+      ...opts,
+      url: `http://127.0.0.1:${port}`
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.data.status, 'approved');
+    assert.equal(res.data.title, 'Run build');
+  } finally {
+    await new Promise(r => server.close(r));
+  }
+});

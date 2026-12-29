@@ -3092,3 +3092,115 @@ body.is-editor .m-status-pill {
 body.is-editor .m-footer {
   display: none;
 }
+
+/* ==========================================================================
+   AI AGENT APPROVAL OVERLAY (Operator & Editor)
+   ========================================================================== */
+
+.m-approval-backdrop {
+  z-index: 950;
+  touch-action: manipulation;
+}
+
+.m-approval-card {
+  max-width: 480px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72);
+}
+
+.m-approval-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.m-approval-agent-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #38bdf8;
+}
+
+.m-approval-risk-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.m-approval-risk-badge.risk-high {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.m-approval-risk-badge.risk-low {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+.m-approval-queue-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+
+.m-approval-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.m-approval-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.m-approval-description {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.m-approval-command {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.m-approval-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.m-approval-btn {
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  touch-action: manipulation;
+}
