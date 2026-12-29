@@ -8,6 +8,7 @@ const os = require('node:os');
 const http = require('node:http');
 const WebSocket = require('ws');
 const { createServer } = require('../server');
+const platform = require('../platform');
 
 function makeTempPaths() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arya-approvals-'));
@@ -27,6 +28,7 @@ function httpRequestJson(url, { method = 'GET', headers = {}, body = null } = {}
       path: parsed.pathname + parsed.search,
       method,
       headers: {
+        Connection: 'close',
         ...(body !== null ? { 'Content-Type': 'application/json' } : {}),
         ...headers
       }
@@ -71,7 +73,8 @@ async function waitForMsg(messages, predicate, timeoutMs = 3000) {
 
 test('Approvals HTTP + WS: host emits approval, remote operator approves, host unblocks', async () => {
   const { dir, configPath, authPath } = makeTempPaths();
-  const instance = createServer({ configPath, authPath, registerSignalHandlers: false });
+  const fakeAdapter = platform.adapters.fake.createFakeAdapter({ initialApp: 'code' });
+  const instance = createServer({ configPath, authPath, platformAdapter: fakeAdapter, registerSignalHandlers: false });
 
   try {
     await new Promise((resolve) => instance.server.listen(0, '127.0.0.1', resolve));
@@ -156,9 +159,11 @@ test('Approvals HTTP + WS: host emits approval, remote operator approves, host u
 
 test('Approvals HTTP + WS: remote operator role can approve via WS, but cannot emit via POST /api/approvals', async () => {
   const { dir, configPath, authPath } = makeTempPaths();
+  const fakeAdapter = platform.adapters.fake.createFakeAdapter({ initialApp: 'code' });
   const instance = createServer({
     configPath,
     authPath,
+    platformAdapter: fakeAdapter,
     mockClientIp: '192.168.1.77',
     registerSignalHandlers: false
   });
