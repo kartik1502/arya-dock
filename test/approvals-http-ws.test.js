@@ -118,10 +118,16 @@ test('Approvals HTTP + WS: host emits approval, remote operator approves, host u
     assert.equal(reqMsg1.request.title, 'Run npm test');
     assert.equal(reqMsg1.request.id, reqMsg2.request.id);
 
-    // GET /api/approvals lists the pending request
+    // GET /api/approvals lists the pending request and history
     const listRes = await httpRequestJson(`${base}/api/approvals?token=${token}`);
     assert.equal(listRes.status, 200);
     assert.equal(listRes.data.pending.length, 1);
+    assert.ok(Array.isArray(listRes.data.history));
+
+    // GET /api/agents returns agent connector status
+    const agentsRes = await httpRequestJson(`${base}/api/agents?token=${token}`);
+    assert.equal(agentsRes.status, 200);
+    assert.ok(Array.isArray(agentsRes.data.agents));
 
     // Client 1 approves
     c1.ws.send(JSON.stringify({

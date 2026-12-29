@@ -340,7 +340,7 @@ test('Client controller (public/app.js): initialization, WebSocket state sync, n
         data: JSON.stringify({ type: 'ERROR', message: 'Test error notice' })
       });
 
-      // AI agent approval overlay lifecycle
+      // AI agent approval overlay lifecycle (highRisk requires 2-tap)
       ws.onmessage({
         data: JSON.stringify({
           type: 'APPROVAL_REQUEST',
@@ -350,7 +350,9 @@ test('Client controller (public/app.js): initialization, WebSocket state sync, n
             title: 'Deploy migration',
             command: 'npx prisma migrate deploy',
             description: 'Apply schema changes',
-            risk: 'high'
+            risk: 'high',
+            alwaysPattern: 'Bash(npx prisma*)',
+            custom: true
           }
         })
       });
@@ -358,18 +360,48 @@ test('Client controller (public/app.js): initialization, WebSocket state sync, n
       assert.equal(byId.get('approvalTitle').textContent, 'Deploy migration');
       assert.equal(byId.get('approvalCommand').textContent, 'npx prisma migrate deploy');
 
+      // First tap arms high-risk approve
+      byId.get('btnApprovalApprove').click();
+      assert.equal(sentMessages.some(m => m.type === 'APPROVAL_DECISION' && m.id === 'req-ui-1'), false);
+      // Second tap sends decision
       byId.get('btnApprovalApprove').click();
       assert.ok(sentMessages.some(m => m.type === 'APPROVAL_DECISION' && m.id === 'req-ui-1' && m.decision === 'approve'));
       assert.equal(byId.get('aiApprovalOverlay').classList.contains('hidden'), true);
 
+      // Multi-option request + AGENTS_STATUS + Agent Approvals modal
       ws.onmessage({
         data: JSON.stringify({
-          type: 'APPROVAL_REQUEST',
-          request: { id: 'req-ui-2', agent: 'Claude', title: 'Remove build dir', risk: 'low' }
+          type: 'AGENTS_STATUS',
+          agents: [{ id: 'claude', name: 'Claude Code', connected: true, canConfigure: true, detail: 'Installed' }]
         })
       });
       ws.onmessage({
-        data: JSON.stringify({ type: 'APPROVAL_RESOLVED', id: 'req-ui-2', status: 'denied' })
+        data: JSON.stringify({
+          type: 'APPROVAL_REQUEST',
+          request: {
+            id: 'req-ui-2',
+            agent: 'Claude Code',
+            title: 'Run tests',
+            risk: 'low',
+            options: [
+              { value: 'allow_once', label: 'Allow Once', style: 'primary' },
+              { value: 'deny', label: 'Deny', style: 'danger' }
+            ]
+          }
+        })
+      });
+      const optBtns = byId.get('approvalOptions').children;
+      assert.equal(optBtns.length, 2);
+      optBtns[0].click();
+      assert.ok(sentMessages.some(m => m.type === 'APPROVAL_DECISION' && m.id === 'req-ui-2' && m.decision === 'answer' && m.value === 'allow_once'));
+
+      byId.get('btnOpenApprovals').click();
+      assert.equal(byId.get('agentApprovalsModal').classList.contains('hidden'), false);
+      byId.get('btnApprovalsModalClose').click();
+      assert.equal(byId.get('agentApprovalsModal').classList.contains('hidden'), true);
+
+      ws.onmessage({
+        data: JSON.stringify({ type: 'APPROVAL_RESOLVED', id: 'req-ui-2', status: 'answered', value: 'allow_once' })
       });
       assert.equal(byId.get('aiApprovalOverlay').classList.contains('hidden'), true);
     }

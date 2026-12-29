@@ -16,6 +16,10 @@ function parseArgs(argv) {
     command: '',
     description: '',
     risk: 'medium',
+    kind: 'permission',
+    session: '',
+    hook: '',
+    withdraw: '',
     timeoutMs: 120000
   };
 
@@ -30,6 +34,10 @@ function parseArgs(argv) {
     else if (arg === '--command' && next) { opts.command = next; i++; }
     else if (arg === '--description' && next) { opts.description = next; i++; }
     else if (arg === '--risk' && next) { opts.risk = next; i++; }
+    else if (arg === '--kind' && next) { opts.kind = next; i++; }
+    else if (arg === '--session' && next) { opts.session = next; i++; }
+    else if (arg === 'hook' || (arg === '--hook' && next)) { if (arg === '--hook') { opts.hook = next; i++; } }
+    else if (arg === '--withdraw' && next) { opts.withdraw = next; i++; }
     else if (arg === '--timeout' && next) {
       const parsed = Number.parseInt(next, 10);
       if (!Number.isNaN(parsed) && parsed > 0) opts.timeoutMs = parsed;
@@ -52,23 +60,54 @@ function loadAuthCredentials(authPath = getDefaultAuthPath()) {
   }
 }
 
-function postApproval(opts) {
+function readStdinSync() {
+  try {
+    if (process.stdin.isTTY) return '';
+    return fs.readFileSync(0, 'utf8');
+  } catch (_) {
+    return '';
+  }
+}
+
+function buildHookPayload(hookAgent, rawInput, opts) {
+  let input = {};
+  try {
+    input = rawInput && rawInput.trim() ? JSON.parse(rawInput) : {};
+  } catch (_) {
+    input = {};
+  }
+  const agentName = hookAgent === 'codex' ? 'Codex' : 'Claude Code';
+  const tool = typeof input.tool_name === 'string' ? input.tool_name : 'Tool';
+  const toolInput = input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
+  const cmd = typeof toolInput.command === 'string'
+    ? toolInput.command
+    : (typeof toolInput.file_path === 'string' ? toolInput.file_path : JSON.stringify(toolInput).slice(0, 400));
+
+  return {
+    agent: agentName,
+    kind: 'permission',
+    title: `${agentName}: ${tool}`,
+    command: cmd === '{}' ? '' : cmd,
+    description: typeof input.cwd === 'string' ? `Working dir: ${input.cwd}` : '',
+    session: typeof input.session_id === 'string' ? input.session_id : opts.session,
+    risk: tool === 'Bash' ? 'high' : 'medium',
+    options: [
+      { value: 'allow_once', label: 'Allow Once', style: 'primary' },
+      { value: 'deny', label: 'Deny', style: 'danger' }
+    ],
+    timeoutMs: opts.timeoutMs
+  };
+}
+
+function postJson(endpointPath, opts, payloadObj) {
   return new Promise((resolve, reject) => {
-    const base = new URL('/api/approvals', opts.url);
+    const base = new URL(endpointPath, opts.url);
     const client = base.protocol === 'https:' ? https : http;
     const creds = (!opts.token || !opts.editorKey) ? loadAuthCredentials() : {};
     const token = opts.token || creds.pairingToken || '';
     const editorKey = opts.editorKey || creds.editorKey || '';
 
-    const body = JSON.stringify({
-      agent: opts.agent,
-      title: opts.title,
-      command: opts.command,
-      description: opts.description,
-      risk: opts.risk,
-      timeoutMs: opts.timeoutMs
-    });
-
+    const body = JSON.stringify(payloadObj);
     const headers = {
       'Content-Type': 'application/json',
       'Content-Length': Buffer.byteLength(body)
@@ -101,8 +140,21 @@ function postApproval(opts) {
   });
 }
 
+function postApproval(opts) {
+  return postJson('/api/approvals', opts, {
+    agent: opts.agent,
+    kind: opts.kind,
+    title: opts.title,
+    command: opts.command,
+    description: opts.description,
+    risk: opts.risk,
+    session: opts.session,
+    timeoutMs: opts.timeoutMs
+  });
+}
+
 function exitCodeForStatus(status) {
-  if (status === 'approved') return 0;
+  if (status === 'approved' || status === 'answered') return 0;
   if (status === 'denied') return 2;
   return 3;
 }
@@ -110,6 +162,31 @@ function exitCodeForStatus(status) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   try {
+    if (opts.withdraw) {
+      const raw = readStdinSync();
+      let input = {};
+      try { input = raw && raw.trim() ? JSON.parse(raw) : {}; } catch (_) {}
+      const session = typeof input.session_id === 'string' ? input.session_id : opts.session;
+      if (session) {
+        const agent = opts.withdraw === 'codex' ? 'Codex' : 'Claude Code';
+        await postJson('/api/approvals/withdraw', opts, { session, agent, reason: 'pc_answered' });
+      }
+      process.exit(0);
+    }
+
+    if (opts.hook) {
+      const payload = buildHookPayload(opts.hook, readStdinSync(), opts);
+      const res = await postJson('/api/approvals', opts, payload);
+      if (res.statusCode === 200 && res.data) {
+        if (res.data.status === 'approved' || (res.data.status === 'answered' && res.data.value !== 'deny')) {
+          process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } }) + '\n');
+        } else if (res.data.status === 'denied' || res.data.value === 'deny') {
+          process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'deny', message: 'Denied from Arya Dock operator' } } }) + '\n');
+        }
+      }
+      process.exit(0);
+    }
+
     const res = await postApproval(opts);
     process.stdout.write(JSON.stringify(res.data) + '\n');
     if (res.statusCode !== 200) {
@@ -117,6 +194,9 @@ async function main() {
     }
     process.exit(exitCodeForStatus(res.data && res.data.status));
   } catch (err) {
+    if (opts.hook || opts.withdraw) {
+      process.exit(0);
+    }
     process.stderr.write(`Error: ${err.message}\n`);
     process.exit(3);
   }
@@ -129,6 +209,8 @@ if (require.main === module) {
 module.exports = {
   parseArgs,
   loadAuthCredentials,
+  buildHookPayload,
   postApproval,
+  postJson,
   exitCodeForStatus
 };

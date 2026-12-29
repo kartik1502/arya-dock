@@ -3204,3 +3204,154 @@ body.is-editor .m-footer {
   letter-spacing: 0.06em;
   touch-action: manipulation;
 }
+
+.m-approval-btn.is-armed {
+  outline: 2px solid #fbbf24;
+  background: #d97706;
+  color: #fff;
+}
+
+.m-approval-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 18px 18px;
+}
+
+.m-approval-option-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 10px 14px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.m-approval-option-desc {
+  font-size: 11px;
+  opacity: 0.8;
+  font-weight: 400;
+}
+
+.m-approval-pattern {
+  font-size: 11px;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+.m-approval-custom {
+  display: flex;
+  gap: 8px;
+}
+
+.m-approvals-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pb-op-btn.has-pending {
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.75);
+}
+
+.m-approvals-panel-card {
+  max-width: 560px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.m-approvals-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.m-approvals-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.m-approvals-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m-approval-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.m-approval-row-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.m-approval-row-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f1f5f9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-approval-row-sub {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.m-approval-status-pill {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.m-approval-status-pill.status-approved,
+.m-approval-status-pill.status-answered,
+.m-approval-status-pill.status-connected {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+}
+
+.m-approval-status-pill.status-denied {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.m-approval-status-pill.status-withdrawn,
+.m-approval-status-pill.status-expired {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+}

@@ -59,6 +59,60 @@ test('Approvals broker: createRequest, waitForDecision, and single-winner resolv
   }
 });
 
+test('Approvals broker: multi-option answers, custom reply, history ring buffer, and withdrawBySession', () => {
+  const broker = createApprovalBroker({ maxHistory: 2, defaultTimeoutMs: 5000 });
+  try {
+    const q = broker.createRequest({
+      agent: 'Claude Code',
+      kind: 'question',
+      title: 'Choose framework',
+      session: 'sess-1',
+      alwaysPattern: 'Bash(npm test:*)',
+      custom: true,
+      options: [
+        { value: 'allow_once', label: 'Allow Once', style: 'primary' },
+        { value: 'allow_always', label: 'Allow Always', description: 'npm test', style: 'secondary' },
+        { value: 'deny', label: 'Deny', style: 'danger' }
+      ]
+    });
+    assert.equal(q.ok, true);
+    assert.equal(q.request.options.length, 3);
+    assert.equal(q.request.alwaysPattern, 'Bash(npm test:*)');
+
+    // Invalid value rejected
+    const badVal = broker.resolveRequest(q.request.id, { decision: 'answer', value: '', decidedBy: 'op' });
+    assert.equal(badVal.ok, false);
+    assert.equal(badVal.code, 'INVALID_VALUE');
+
+    // Valid option answer
+    const goodVal = broker.resolveRequest(q.request.id, { decision: 'answer', value: 'allow_always', decidedBy: 'operator:192.168.1.4' });
+    assert.equal(goodVal.ok, true);
+    assert.equal(goodVal.result.status, 'answered');
+    assert.equal(goodVal.result.value, 'allow_always');
+
+    // Custom typed answer when custom: true
+    const q2 = broker.createRequest({ agent: 'Antigravity', kind: 'question', title: 'Custom prompt', custom: true, session: 'sess-2' });
+    const customAns = broker.resolveRequest(q2.request.id, { decision: 'answer', value: 'Use PostgreSQL', decidedBy: 'operator:192.168.1.4' });
+    assert.equal(customAns.ok, true);
+    assert.equal(customAns.result.value, 'Use PostgreSQL');
+
+    // Withdraw by session (PC answered)
+    const q3 = broker.createRequest({ agent: 'Claude Code', title: 'Run ls', session: 'sess-3' });
+    const withdrawn = broker.withdrawBySession('sess-3', 'Claude Code', 'pc_answered');
+    assert.equal(withdrawn.length, 1);
+    assert.equal(withdrawn[0].status, 'withdrawn');
+    assert.equal(broker.listPending().length, 0);
+
+    // History ring buffer capped at maxHistory (2)
+    const hist = broker.listHistory();
+    assert.equal(hist.length, 2);
+    assert.equal(hist[0].id, q3.request.id);
+    assert.equal(hist[0].status, 'withdrawn');
+  } finally {
+    broker.clear();
+  }
+});
+
 test('Approvals broker: TTL expiration, maxPending cap, cancelRequest, and abort signal', async () => {
   const broker = createApprovalBroker({ maxPending: 2, defaultTimeoutMs: 1000, maxTimeoutMs: 5000 });
   try {
@@ -93,6 +147,60 @@ test('Approvals broker: TTL expiration, maxPending cap, cancelRequest, and abort
     // waitForDecision on unknown ID
     const unknownWait = await broker.waitForDecision('does-not-exist');
     assert.equal(unknownWait.status, 'not_found');
+  } finally {
+    broker.clear();
+  }
+});
+
+test('Approvals broker: multi-option answers, custom reply, history ring buffer, and withdrawBySession', () => {
+  const broker = createApprovalBroker({ maxHistory: 2, defaultTimeoutMs: 5000 });
+  try {
+    const q = broker.createRequest({
+      agent: 'Claude Code',
+      kind: 'question',
+      title: 'Choose framework',
+      session: 'sess-1',
+      alwaysPattern: 'Bash(npm test:*)',
+      custom: true,
+      options: [
+        { value: 'allow_once', label: 'Allow Once', style: 'primary' },
+        { value: 'allow_always', label: 'Allow Always', description: 'npm test', style: 'secondary' },
+        { value: 'deny', label: 'Deny', style: 'danger' }
+      ]
+    });
+    assert.equal(q.ok, true);
+    assert.equal(q.request.options.length, 3);
+    assert.equal(q.request.alwaysPattern, 'Bash(npm test:*)');
+
+    // Invalid value rejected
+    const badVal = broker.resolveRequest(q.request.id, { decision: 'answer', value: '', decidedBy: 'op' });
+    assert.equal(badVal.ok, false);
+    assert.equal(badVal.code, 'INVALID_VALUE');
+
+    // Valid option answer
+    const goodVal = broker.resolveRequest(q.request.id, { decision: 'answer', value: 'allow_always', decidedBy: 'operator:192.168.1.4' });
+    assert.equal(goodVal.ok, true);
+    assert.equal(goodVal.result.status, 'answered');
+    assert.equal(goodVal.result.value, 'allow_always');
+
+    // Custom typed answer when custom: true
+    const q2 = broker.createRequest({ agent: 'Antigravity', kind: 'question', title: 'Custom prompt', custom: true, session: 'sess-2' });
+    const customAns = broker.resolveRequest(q2.request.id, { decision: 'answer', value: 'Use PostgreSQL', decidedBy: 'operator:192.168.1.4' });
+    assert.equal(customAns.ok, true);
+    assert.equal(customAns.result.value, 'Use PostgreSQL');
+
+    // Withdraw by session (PC answered)
+    const q3 = broker.createRequest({ agent: 'Claude Code', title: 'Run ls', session: 'sess-3' });
+    const withdrawn = broker.withdrawBySession('sess-3', 'Claude Code', 'pc_answered');
+    assert.equal(withdrawn.length, 1);
+    assert.equal(withdrawn[0].status, 'withdrawn');
+    assert.equal(broker.listPending().length, 0);
+
+    // History ring buffer capped at maxHistory (2)
+    const hist = broker.listHistory();
+    assert.equal(hist.length, 2);
+    assert.equal(hist[0].id, q3.request.id);
+    assert.equal(hist[0].status, 'withdrawn');
   } finally {
     broker.clear();
   }

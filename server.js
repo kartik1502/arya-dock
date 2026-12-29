@@ -34,6 +34,7 @@ const { createHttpHandler } = require('./lib/http');
 const { setupWebSocketServer, broadcastState, broadcastApprovalEvent, sendClientState, getClientWorkspace } = require('./lib/ws');
 const { createDataHub } = require('./lib/datahub');
 const { createApprovalBroker } = require('./lib/approvals');
+const { getAgentsStatus, configureAgentHook } = require('./lib/agents');
 const platform = require('./platform');
 
 const parsedPort = Number.parseInt(process.env.PORT, 10);
@@ -329,13 +330,32 @@ function createServer(options = {}) {
     }
   });
 
+  const getServerPort = () => {
+    try {
+      const addr = server && typeof server.address === 'function' ? server.address() : null;
+      return addr && addr.port ? addr.port : PORT;
+    } catch (_) {
+      return PORT;
+    }
+  };
+
+  const getSafeAgentsStatus = () => getAgentsStatus({ port: getServerPort() });
+
   const httpHandler = createHttpHandler({
     credentials,
     getConfig: () => appConfig,
     publicDir,
     mockClientIp: options.mockClientIp,
     onImportConfig: handleImportConfig,
-    approvalBroker
+    approvalBroker,
+    getAgentsStatus: getSafeAgentsStatus,
+    onConfigureAgent: (agentId, enable) => {
+      const res = configureAgentHook(agentId, enable, { port: getServerPort() });
+      if (res.ok && wsManager && wsManager.wss) {
+        broadcastApprovalEvent(wsManager.wss, 'AGENTS_STATUS', res.status);
+      }
+      return res;
+    }
   });
 
   const server = http.createServer(httpHandler);
@@ -384,6 +404,7 @@ function createServer(options = {}) {
     platform: platformAdapter,
     dataHub,
     approvalBroker,
+    getAgentsStatus: getSafeAgentsStatus,
     getConfig: () => appConfig,
     saveConfig,
     getActiveWorkspace,

@@ -9,6 +9,7 @@ const os = require('node:os');
 const {
   parseArgs,
   loadAuthCredentials,
+  buildHookPayload,
   postApproval,
   exitCodeForStatus
 } = require('../scripts/request-approval');
@@ -33,8 +34,20 @@ test('request-approval CLI: parseArgs, exitCodeForStatus, loadAuthCredentials, a
   assert.equal(opts.timeoutMs, 5000);
 
   assert.equal(exitCodeForStatus('approved'), 0);
+  assert.equal(exitCodeForStatus('answered'), 0);
   assert.equal(exitCodeForStatus('denied'), 2);
   assert.equal(exitCodeForStatus('expired'), 3);
+
+  const hookPayload = buildHookPayload('claude', JSON.stringify({
+    session_id: 's-1',
+    tool_name: 'Bash',
+    tool_input: { command: 'npm test' },
+    cwd: '/repo'
+  }), opts);
+  assert.equal(hookPayload.agent, 'Claude Code');
+  assert.equal(hookPayload.risk, 'high');
+  assert.equal(hookPayload.command, 'npm test');
+  assert.equal(hookPayload.options.length, 2);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'arya-cli-auth-'));
   const tmpAuth = path.join(tmpDir, 'auth.json');

@@ -91,6 +91,7 @@
     <!-- Floating PhoneBox Operator Corner Pill (visible in operator read-only mode) -->
     <div id="pbOperatorBar" class="pb-operator-bar" data-testid="pb-operator-bar">
       <span id="pbOpConnDot" class="pb-op-conn-dot" title="Connection Status"></span>
+      <button id="pbOpApprovals" class="pb-op-btn" type="button" title="Agent Approvals" aria-label="Agent Approvals" data-testid="pb-operator-approvals">🛡️</button>
       <button id="pbOpFullscreen" class="pb-op-btn" type="button" title="Toggle Fullscreen" aria-label="Toggle Fullscreen" data-testid="pb-operator-fullscreen">⛶</button>
       <button id="pbOpUnlock" class="pb-op-btn" type="button" title="Unlock Editor Mode" aria-label="Unlock Editor Mode" data-testid="pb-operator-unlock">🔒</button>
     </div>
@@ -156,6 +157,11 @@
         </button>
         <button id="btnOpenWizard" class="m-tool-btn" title="Setup Wizard" aria-label="Setup Wizard" data-testid="btn-open-wizard">
           <span class="m-tool-icon">🪄</span>
+        </button>
+        <button id="btnOpenApprovals" class="m-tool-btn" title="Agent Approvals &amp; Connectors" aria-label="Agent Approvals" data-testid="btn-open-approvals">
+          <span class="m-tool-icon">🛡️</span>
+          <span class="m-tool-text">AGENTS</span>
+          <span id="approvalsPendingPill" class="m-approvals-pill hidden">0</span>
         </button>
         <button id="btnOpenDrawer" class="m-tool-btn m-tool-highlight" title="Open App Catalog & Presets" data-testid="btn-open-drawer">
           <span class="m-tool-icon">⚡</span>
@@ -664,10 +670,43 @@
         <h3 id="approvalTitle" class="m-approval-title" data-testid="approval-title">Approval Required</h3>
         <p id="approvalDescription" class="m-approval-description" data-testid="approval-description"></p>
         <pre id="approvalCommand" class="m-approval-command hidden" data-testid="approval-command"></pre>
+        <div id="approvalAlwaysPattern" class="m-approval-pattern hidden" data-testid="approval-always-pattern"></div>
+        <div id="approvalCustomWrap" class="m-approval-custom hidden" data-testid="approval-custom-wrap">
+          <input id="approvalCustomInput" type="text" class="m-input" placeholder="Type reply for agent..." aria-label="Custom agent reply" data-testid="approval-custom-input">
+          <button id="btnApprovalSendCustom" class="m-btn m-btn-primary" type="button" data-testid="btn-approval-send-custom">SEND</button>
+        </div>
       </div>
-      <div class="m-modal-footer m-approval-footer">
+      <div id="approvalOptions" class="m-approval-options hidden" data-testid="approval-options"></div>
+      <div id="approvalDefaultFooter" class="m-modal-footer m-approval-footer">
         <button id="btnApprovalDeny" class="m-btn m-btn-danger m-approval-btn" type="button" data-testid="btn-approval-deny">DENY</button>
         <button id="btnApprovalApprove" class="m-btn m-btn-primary m-approval-btn" type="button" data-testid="btn-approval-approve">APPROVE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AGENT APPROVALS & CONNECTORS PANEL MODAL -->
+  <div id="agentApprovalsModal" class="m-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="agentApprovalsTitle" data-testid="agent-approvals-modal">
+    <div class="m-modal-card m-approvals-panel-card">
+      <div class="m-modal-header">
+        <div class="m-modal-title-wrap">
+          <div class="m-tricolor-mini"><span></span><span></span><span></span></div>
+          <h3 id="agentApprovalsTitle" class="m-modal-title">AGENT APPROVALS</h3>
+        </div>
+        <button id="btnApprovalsModalClose" class="m-modal-close-btn" type="button" aria-label="Close Agent Approvals" data-testid="btn-approvals-close">&times;</button>
+      </div>
+      <div class="m-modal-body m-approvals-panel-body">
+        <div class="m-approvals-section">
+          <div class="m-approvals-section-title">PENDING REQUESTS</div>
+          <div id="approvalsPendingList" class="m-approvals-list" data-testid="approvals-pending-list"></div>
+        </div>
+        <div class="m-approvals-section">
+          <div class="m-approvals-section-title">CONNECTED AGENTS</div>
+          <div id="approvalsAgentsList" class="m-approvals-list" data-testid="approvals-agents-list"></div>
+        </div>
+        <div class="m-approvals-section">
+          <div class="m-approvals-section-title">RECENT STATUS</div>
+          <div id="approvalsHistoryList" class="m-approvals-list" data-testid="approvals-history-list"></div>
+        </div>
       </div>
     </div>
   </div>

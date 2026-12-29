@@ -1254,6 +1254,11 @@ function renderActivePage() {
 }
 
 let pendingApprovals = [];
+let approvalHistory = [];
+let agentsStatusList = [];
+let armedApprovalKey = '';
+let currentApprovalId = '';
+
 const aiApprovalOverlay = document.getElementById('aiApprovalOverlay');
 const approvalAgentBadge = document.getElementById('approvalAgentBadge');
 const approvalRiskBadge = document.getElementById('approvalRiskBadge');
@@ -1261,18 +1266,260 @@ const approvalQueueBadge = document.getElementById('approvalQueueBadge');
 const approvalTitle = document.getElementById('approvalTitle');
 const approvalDescription = document.getElementById('approvalDescription');
 const approvalCommand = document.getElementById('approvalCommand');
+const approvalAlwaysPattern = document.getElementById('approvalAlwaysPattern');
+const approvalCustomWrap = document.getElementById('approvalCustomWrap');
+const approvalCustomInput = document.getElementById('approvalCustomInput');
+const btnApprovalSendCustom = document.getElementById('btnApprovalSendCustom');
+const approvalOptionsEl = document.getElementById('approvalOptions');
+const approvalDefaultFooter = document.getElementById('approvalDefaultFooter');
 const btnApprovalApprove = document.getElementById('btnApprovalApprove');
 const btnApprovalDeny = document.getElementById('btnApprovalDeny');
 
+const btnOpenApprovals = document.getElementById('btnOpenApprovals');
+const pbOpApprovals = document.getElementById('pbOpApprovals');
+const approvalsPendingPill = document.getElementById('approvalsPendingPill');
+const agentApprovalsModal = document.getElementById('agentApprovalsModal');
+const btnApprovalsModalClose = document.getElementById('btnApprovalsModalClose');
+const approvalsPendingList = document.getElementById('approvalsPendingList');
+const approvalsAgentsList = document.getElementById('approvalsAgentsList');
+const approvalsHistoryList = document.getElementById('approvalsHistoryList');
+
+const ALLOWED_OPT_STYLE = {
+  primary: 'm-btn-primary',
+  danger: 'm-btn-danger',
+  secondary: 'm-btn-secondary'
+};
+
+function recordLocalApprovalHistory(entry) {
+  if (!entry || !entry.id) return;
+  approvalHistory = [entry, ...approvalHistory.filter(h => h.id !== entry.id)].slice(0, 25);
+}
+
+function updateApprovalBadges() {
+  const count = pendingApprovals.length;
+  if (approvalsPendingPill) {
+    approvalsPendingPill.textContent = String(count);
+    approvalsPendingPill.classList.toggle('hidden', count === 0);
+  }
+  if (pbOpApprovals) {
+    pbOpApprovals.classList.toggle('has-pending', count > 0);
+  }
+}
+
+function renderApprovalOptions(current) {
+  if (!approvalOptionsEl || !approvalDefaultFooter) return;
+  approvalOptionsEl.textContent = '';
+  const opts = Array.isArray(current.options) ? current.options : [];
+  if (opts.length === 0) {
+    approvalOptionsEl.classList.add('hidden');
+    approvalDefaultFooter.classList.remove('hidden');
+    if (btnApprovalApprove) {
+      const armed = armedApprovalKey === `${current.id}:approve`;
+      btnApprovalApprove.textContent = armed ? 'TAP AGAIN TO CONFIRM' : 'APPROVE';
+      btnApprovalApprove.classList.toggle('is-armed', armed);
+    }
+    return;
+  }
+
+  approvalDefaultFooter.classList.add('hidden');
+  approvalOptionsEl.classList.remove('hidden');
+
+  for (const opt of opts) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const styleCls = ALLOWED_OPT_STYLE[opt.style] || 'm-btn-secondary';
+    btn.className = `m-btn ${styleCls} m-approval-option-btn`;
+    const actionKey = `${current.id}:opt:${opt.value}`;
+    const isArmed = armedApprovalKey === actionKey;
+    if (isArmed) btn.classList.add('is-armed');
+
+    const lbl = document.createElement('span');
+    lbl.textContent = isArmed ? `TAP AGAIN: ${opt.label}` : opt.label;
+    btn.appendChild(lbl);
+
+    if (opt.description) {
+      const desc = document.createElement('span');
+      desc.className = 'm-approval-option-desc';
+      desc.textContent = opt.description;
+      btn.appendChild(desc);
+    }
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const decision = opt.value === 'deny' ? 'deny' : 'answer';
+      submitApprovalDecision(decision, opt.value === 'deny' ? undefined : opt.value, actionKey);
+    });
+    approvalOptionsEl.appendChild(btn);
+  }
+}
+
+function renderApprovalPanelLists() {
+  if (approvalsPendingList) {
+    approvalsPendingList.textContent = '';
+    if (pendingApprovals.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'm-approval-row-sub';
+      empty.textContent = 'No pending approvals.';
+      approvalsPendingList.appendChild(empty);
+    } else {
+      for (const req of pendingApprovals) {
+        const row = document.createElement('div');
+        row.className = 'm-approval-row';
+        const meta = document.createElement('div');
+        meta.className = 'm-approval-row-meta';
+        const title = document.createElement('div');
+        title.className = 'm-approval-row-title';
+        title.textContent = req.title || 'Approval Required';
+        const sub = document.createElement('div');
+        sub.className = 'm-approval-row-sub';
+        sub.textContent = `${req.agent || 'AI Agent'} · ${(req.risk || 'medium').toUpperCase()}`;
+        meta.appendChild(title);
+        meta.appendChild(sub);
+        row.appendChild(meta);
+
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'm-btn m-btn-primary';
+        openBtn.textContent = 'REVIEW';
+        openBtn.addEventListener('click', () => {
+          pendingApprovals = [req, ...pendingApprovals.filter(item => item.id !== req.id)];
+          if (agentApprovalsModal) agentApprovalsModal.classList.add('hidden');
+          renderApprovalOverlay();
+        });
+        row.appendChild(openBtn);
+        approvalsPendingList.appendChild(row);
+      }
+    }
+  }
+
+  if (approvalsAgentsList) {
+    approvalsAgentsList.textContent = '';
+    if (agentsStatusList.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'm-approval-row-sub';
+      empty.textContent = 'No agent status available.';
+      approvalsAgentsList.appendChild(empty);
+    } else {
+      for (const ag of agentsStatusList) {
+        const row = document.createElement('div');
+        row.className = 'm-approval-row';
+        const meta = document.createElement('div');
+        meta.className = 'm-approval-row-meta';
+        const title = document.createElement('div');
+        title.className = 'm-approval-row-title';
+        title.textContent = ag.name || ag.id;
+        const sub = document.createElement('div');
+        sub.className = 'm-approval-row-sub';
+        sub.textContent = ag.detail || '';
+        meta.appendChild(title);
+        meta.appendChild(sub);
+        row.appendChild(meta);
+
+        if (canEdit && ag.canConfigure) {
+          const toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = ag.connected ? 'm-btn m-btn-secondary' : 'm-btn m-btn-primary';
+          toggleBtn.textContent = ag.connected ? 'DISCONNECT' : 'CONNECT';
+          toggleBtn.addEventListener('click', () => {
+            void toggleAgentHook(ag.id, !ag.connected);
+          });
+          row.appendChild(toggleBtn);
+        } else {
+          const pill = document.createElement('span');
+          pill.className = `m-approval-status-pill ${ag.connected ? 'status-connected' : ''}`;
+          pill.textContent = ag.connected ? 'CONNECTED' : 'OFFLINE';
+          row.appendChild(pill);
+        }
+        approvalsAgentsList.appendChild(row);
+      }
+    }
+  }
+
+  if (approvalsHistoryList) {
+    approvalsHistoryList.textContent = '';
+    if (approvalHistory.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'm-approval-row-sub';
+      empty.textContent = 'No recent approval activity.';
+      approvalsHistoryList.appendChild(empty);
+    } else {
+      for (const item of approvalHistory) {
+        const row = document.createElement('div');
+        row.className = 'm-approval-row';
+        const meta = document.createElement('div');
+        meta.className = 'm-approval-row-meta';
+        const title = document.createElement('div');
+        title.className = 'm-approval-row-title';
+        title.textContent = item.title || 'Approval';
+        const sub = document.createElement('div');
+        sub.className = 'm-approval-row-sub';
+        const valText = item.value ? ` (${item.value})` : '';
+        sub.textContent = `${item.agent || 'AI Agent'}${valText} · ${item.decidedBy || ''}`;
+        meta.appendChild(title);
+        meta.appendChild(sub);
+        row.appendChild(meta);
+
+        const pill = document.createElement('span');
+        const safeStatus = ['approved', 'denied', 'answered', 'withdrawn', 'expired', 'cancelled'].includes(item.status)
+          ? item.status
+          : 'cancelled';
+        pill.className = `m-approval-status-pill status-${safeStatus}`;
+        pill.textContent = safeStatus.toUpperCase();
+        row.appendChild(pill);
+        approvalsHistoryList.appendChild(row);
+      }
+    }
+  }
+}
+
+async function toggleAgentHook(agentId, enable) {
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (pairingToken) headers['Authorization'] = `Bearer ${pairingToken}`;
+    if (editorKey) headers['X-Editor-Key'] = editorKey;
+    const url = pairingToken ? `/api/agents/configure?token=${encodeURIComponent(pairingToken)}` : '/api/agents/configure';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ agentId, enable })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.status && Array.isArray(data.status.agents)) {
+        agentsStatusList = data.status.agents;
+        renderApprovalPanelLists();
+      }
+    }
+  } catch (err) {
+    console.warn('[Arya Dock] Failed to configure agent hook:', err);
+  }
+}
+
+function openAgentApprovalsModal() {
+  if (!agentApprovalsModal) return;
+  renderApprovalPanelLists();
+  agentApprovalsModal.classList.remove('hidden');
+}
+
 function renderApprovalOverlay() {
+  updateApprovalBadges();
+  renderApprovalPanelLists();
   if (!aiApprovalOverlay) return;
   if (!Array.isArray(pendingApprovals) || pendingApprovals.length === 0) {
+    currentApprovalId = '';
+    armedApprovalKey = '';
     aiApprovalOverlay.classList.add('hidden');
     notifyReticleStore();
     return;
   }
 
   const current = pendingApprovals[0];
+  if (current.id !== currentApprovalId) {
+    currentApprovalId = current.id;
+    armedApprovalKey = '';
+    if (approvalCustomInput) approvalCustomInput.value = '';
+  }
+
   if (approvalAgentBadge) approvalAgentBadge.textContent = current.agent || 'AI Agent';
   if (approvalRiskBadge) {
     const risk = ['low', 'medium', 'high'].includes(current.risk) ? current.risk : 'medium';
@@ -1297,21 +1544,48 @@ function renderApprovalOverlay() {
     approvalCommand.textContent = current.command || '';
     approvalCommand.classList.toggle('hidden', !current.command);
   }
+  if (approvalAlwaysPattern) {
+    approvalAlwaysPattern.textContent = current.alwaysPattern ? `Pattern: ${current.alwaysPattern}` : '';
+    approvalAlwaysPattern.classList.toggle('hidden', !current.alwaysPattern);
+  }
+  if (approvalCustomWrap) {
+    approvalCustomWrap.classList.toggle('hidden', !current.custom);
+  }
 
+  renderApprovalOptions(current);
   aiApprovalOverlay.classList.remove('hidden');
   notifyReticleStore();
 }
 
-function submitApprovalDecision(decision) {
+function submitApprovalDecision(decision, value, actionKey = '') {
   if (!pendingApprovals.length) return;
   const current = pendingApprovals[0];
+  const needsTwoTap = current.risk === 'high' && decision !== 'deny';
+  const key = actionKey || `${current.id}:${decision}`;
+  if (needsTwoTap && armedApprovalKey !== key) {
+    armedApprovalKey = key;
+    triggerHaptic(15);
+    renderApprovalOverlay();
+    return;
+  }
+
+  armedApprovalKey = '';
   triggerHaptic(20);
   sendWsMessage({
     type: 'APPROVAL_DECISION',
     id: current.id,
-    decision
+    decision,
+    ...(value !== undefined ? { value } : {})
   });
-  emitDeckSignal('approval.decision_sent', { id: current.id, decision });
+  emitDeckSignal('approval.decision_sent', { id: current.id, decision, value: value || null });
+  recordLocalApprovalHistory({
+    id: current.id,
+    agent: current.agent,
+    title: current.title,
+    status: decision === 'deny' ? 'denied' : (decision === 'answer' ? 'answered' : 'approved'),
+    value: value || null,
+    decidedBy: userRole
+  });
   pendingApprovals = pendingApprovals.filter(item => item.id !== current.id);
   renderApprovalOverlay();
 }
@@ -1319,7 +1593,7 @@ function submitApprovalDecision(decision) {
 if (btnApprovalApprove) {
   btnApprovalApprove.addEventListener('click', (e) => {
     e.stopPropagation();
-    submitApprovalDecision('approve');
+    submitApprovalDecision('approve', undefined, `${currentApprovalId}:approve`);
   });
 }
 
@@ -1330,13 +1604,49 @@ if (btnApprovalDeny) {
   });
 }
 
+if (btnApprovalSendCustom) {
+  btnApprovalSendCustom.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const txt = approvalCustomInput ? approvalCustomInput.value.trim() : '';
+    if (!txt) return;
+    submitApprovalDecision('answer', txt, `${currentApprovalId}:custom`);
+  });
+}
+
+if (btnOpenApprovals) {
+  btnOpenApprovals.addEventListener('click', () => {
+    triggerHaptic(15);
+    openAgentApprovalsModal();
+  });
+}
+
+if (pbOpApprovals) {
+  pbOpApprovals.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHaptic(15);
+    openAgentApprovalsModal();
+  });
+}
+
+if (btnApprovalsModalClose) {
+  btnApprovalsModalClose.addEventListener('click', () => {
+    if (agentApprovalsModal) agentApprovalsModal.classList.add('hidden');
+  });
+}
+
 function handleServerMessage(data) {
   switch (data.type) {
     case 'INIT':
       if (Array.isArray(data.pendingApprovals)) {
         pendingApprovals = data.pendingApprovals.slice();
-        renderApprovalOverlay();
       }
+      if (Array.isArray(data.approvalHistory)) {
+        approvalHistory = data.approvalHistory.slice(0, 25);
+      }
+      if (data.agentsStatus && Array.isArray(data.agentsStatus.agents)) {
+        agentsStatusList = data.agentsStatus.agents.slice();
+      }
+      renderApprovalOverlay();
       /* falls through */
     case 'STATE_UPDATE':
     case 'NAV_CHANGE': {
@@ -1495,9 +1805,25 @@ function handleServerMessage(data) {
 
     case 'APPROVAL_RESOLVED':
       if (data.id) {
+        const matched = pendingApprovals.find(item => item.id === data.id);
+        recordLocalApprovalHistory({
+          id: data.id,
+          agent: (matched && matched.agent) || 'AI Agent',
+          title: (matched && matched.title) || 'Approval',
+          status: data.status || 'resolved',
+          value: data.value || null,
+          decidedBy: data.decidedBy || ''
+        });
         pendingApprovals = pendingApprovals.filter(item => item.id !== data.id);
         renderApprovalOverlay();
         emitDeckSignal('approval.resolved', { id: data.id, status: data.status });
+      }
+      break;
+
+    case 'AGENTS_STATUS':
+      if (Array.isArray(data.agents)) {
+        agentsStatusList = data.agents.slice();
+        renderApprovalPanelLists();
       }
       break;
 
